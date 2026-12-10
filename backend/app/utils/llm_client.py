@@ -10,6 +10,7 @@ import os
 import re
 import time
 from typing import Optional, Dict, Any, List, TYPE_CHECKING
+from urllib.parse import urlparse
 from openai import OpenAI
 
 from ..config import Config
@@ -175,6 +176,11 @@ class LLMClient:
     def _is_ollama(self) -> bool:
         """Check if we're talking to an Ollama server."""
         return '11434' in (self.base_url or '')
+
+    def _is_nodecode(self) -> bool:
+        """Check if we're talking to the Nodecode API endpoint."""
+        host = (urlparse(self.base_url or '').hostname or '').lower()
+        return host == 'api.nodecode.ai'
 
     def _supports_anthropic_prompt_cache(self) -> bool:
         """Return True when the configured model is Claude-family and cache flag is on.
@@ -384,6 +390,13 @@ class LLMClient:
             # in benchmarks; no-ops on models that don't support the flag.
             if Config.LLM_DISABLE_REASONING:
                 extra["reasoning"] = {"enabled": False}
+            kwargs["extra_body"] = extra
+        elif not self._is_ollama() and self._is_nodecode() and Config.LLM_DISABLE_REASONING:
+            # Nodecode honors OpenAI-style reasoning_effort="none" so short calls
+            # (including /api/settings/test-llm max_tokens=8 and NER JSON) do not
+            # exhaust their token budget inside reasoning tokens.
+            extra = dict(kwargs.get("extra_body", {}))
+            extra["reasoning_effort"] = "none"
             kwargs["extra_body"] = extra
 
         t0 = time.perf_counter()

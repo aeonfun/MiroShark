@@ -59,6 +59,19 @@ WONDERWALL_MODEL_NAME=your-model-id
 
 > **延迟提示** — OpenRouter 专属的 `reasoning: {enabled: false}` 注入对 OrcaRouter 基址不生效,所以高频槽位请保持上面的快速选择(Wonderwall → `openai/gpt-4o-mini`,Default → `openai/gpt-5.5`)。
 
+### Nodecode 预设
+
+[Nodecode](https://nodecode.ai/docs/cyber) 在 `https://api.nodecode.ai/v1` 提供 OpenAI 兼容 API,运行 `nodecode-cyber-v1`(1,048,576 上下文 / 131,072 最大输出)。一把密钥(`sk-nc-...`,`NODECODE_API_KEY`)可通过设置界面的 `nodecode` 预设、[`.env.example`](../.env.example) 或 `docs/INSTALL.zh-CN.md` -> [方案 A.5](INSTALL.zh-CN.md#方案-a5nodecode) 覆盖全部四个文本槽位。
+
+| 槽位 | 模型 | 备注 |
+|---|---|---|
+| Default | `nodecode-cyber-v1` | 画像生成、模拟配置、记忆压缩 |
+| Smart | `nodecode-cyber-v1` | 报告 ReACT 循环 |
+| NER | `nodecode-cyber-v1` | 结构化 JSON;`LLM_DISABLE_REASONING=true` 会向 `api.nodecode.ai` 发送 `reasoning_effort: "none"` |
+| Wonderwall | `nodecode-cyber-v1` | 通过 `WONDERWALL_BASE_URL=https://api.nodecode.ai/v1` 驱动模拟循环 |
+
+Nodecode 不提供嵌入模型 - 请单独配置 `EMBEDDING_*`(例如本地 Ollama `nomic-embed-text`、OpenAI 或 OpenRouter)。Nodecode 也没有 `:online` 网络检索变体 - 把 `WEB_SEARCH_MODEL=` 留空并配置 `MIROSHARK_SEARXNG_BASE_URL` 做网络增强,或回退到默认模型。
+
 ## 本地模式(Ollama)
 
 > **必须覆盖上下文长度。** Ollama 默认是 4096 tokens,但 MiroShark 的提示词需要 10–30k。创建一个自定义 Modelfile:

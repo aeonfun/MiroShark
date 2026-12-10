@@ -83,6 +83,34 @@ _PRESETS = {
             'WONDERWALL_API_KEY',
         ],
     },
+    'nodecode': {
+        'label': 'Nodecode - Cyber v1 (OpenAI-compatible cloud)',
+        'note': (
+            'Nodecode does not provide embedding models. Existing embedding '
+            'settings are preserved and must be configured separately.'
+        ),
+        'fields': {
+            'LLM_PROVIDER': 'openai',
+            'LLM_BASE_URL': 'https://api.nodecode.ai/v1',
+            'LLM_MODEL_NAME': 'nodecode-cyber-v1',
+            'SMART_PROVIDER': 'openai',
+            'SMART_BASE_URL': 'https://api.nodecode.ai/v1',
+            'SMART_MODEL_NAME': 'nodecode-cyber-v1',
+            'NER_BASE_URL': 'https://api.nodecode.ai/v1',
+            'NER_MODEL_NAME': 'nodecode-cyber-v1',
+            'WONDERWALL_BASE_URL': 'https://api.nodecode.ai/v1',
+            'WONDERWALL_MODEL_NAME': 'nodecode-cyber-v1',
+            # Nodecode does not provide provider-side web browsing.
+            # An operator can still enable grounded enrichment with SearXNG.
+            'WEB_SEARCH_MODEL': '',
+        },
+        'key_slots': [
+            'LLM_API_KEY',
+            'SMART_API_KEY',
+            'NER_API_KEY',
+            'WONDERWALL_API_KEY',
+        ],
+    },
     'local': {
         'label': 'Local — Ollama (free, self-hosted)',
         'fields': {
@@ -216,7 +244,7 @@ def update_settings():
     Update configuration at runtime. All fields optional.
 
     Body fields:
-      preset: "cheap" | "atlascloud" | "local"               — apply a full preset
+      preset: "cheap" | "atlascloud" | "nodecode" | "local"  - apply a full preset
       preset_api_key: str                                    — key filled into every preset slot
       llm: { provider, base_url, model_name, api_key }
       smart: { provider, base_url, model_name, api_key }

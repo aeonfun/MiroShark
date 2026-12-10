@@ -12,6 +12,7 @@
 | [云端 API — OpenAI](#方案-a2openai) | 否 | 已有 OpenAI 密钥 |
 | [云端 API — Anthropic](#方案-a3anthropic) | 否 | 已有 Anthropic 密钥 |
 | [云端 API — OrcaRouter](#方案-a4orcarouter) | 否 | 一把密钥覆盖所有槽位与嵌入 |
+| [云端 API - Nodecode](#方案-a5nodecode) | 否 | 一把密钥覆盖全部文本槽位(`nodecode-cyber-v1`),搭配独立嵌入提供商 |
 | [Docker + Ollama](#方案-bdocker--本地-ollama) | 是 | 完全自部署,一行命令 |
 | [手动 + Ollama](#方案-c手动--本地-ollama) | 是 | 完全自部署,手动控制 |
 | [Claude Code CLI](#方案-dclaude-code无需-api-密钥) | 否 | 使用你的 Claude Pro/Max 订阅 |
@@ -119,10 +120,10 @@ cp .env.example .env
 
 ## 方案 A: 云端 API(无需 GPU)
 
-只有 Neo4j 跑在本地。LLM 与嵌入都走云端提供商。下面四个口味 — 选一个匹配你已有密钥的。
+只有 Neo4j 跑在本地。LLM 与嵌入都走云端提供商。下面五个口味 - 选一个匹配你已有密钥的。
 
 ```bash
-# 四个口味通用的准备步骤
+# 五个口味通用的准备步骤
 brew install neo4j       # macOS  (Linux: sudo apt install neo4j)
 cp .env.example .env
 ```
@@ -256,7 +257,45 @@ EMBEDDING_DIMENSIONS=768
 
 注意嵌入基址是 `https://api.orcarouter.ai` — 不带 `/v1` — 因为 MiroShark 会自己拼上 `/v1/embeddings`(与上面 OpenRouter 的布局一致)。提示词缓存在这里同样生效:OrcaRouter 接受 `anthropic/claude-sonnet-5` smart 模型上的 Anthropic 风格 `cache_control` 块。
 
-### 方案 A.5:为 Wonderwall 配置自定义端点
+### 方案 A.5:Nodecode
+
+[Nodecode](https://nodecode.ai/docs/cyber) 提供 OpenAI 兼容的聊天端点(`https://api.nodecode.ai/v1`),运行 `nodecode-cyber-v1`(1,048,576 上下文,131,072 最大输出)。一把 API 密钥(`sk-nc-...`,`NODECODE_API_KEY`)覆盖全部四个文本槽位(Default、Smart、NER 与 Wonderwall),也可以直接在设置界面的预设中选择 `nodecode`。
+
+```bash
+LLM_PROVIDER=openai
+LLM_API_KEY=sk-nc-YOUR_KEY
+LLM_BASE_URL=https://api.nodecode.ai/v1
+LLM_MODEL_NAME=nodecode-cyber-v1
+
+SMART_PROVIDER=openai
+SMART_API_KEY=sk-nc-YOUR_KEY
+SMART_BASE_URL=https://api.nodecode.ai/v1
+SMART_MODEL_NAME=nodecode-cyber-v1
+
+NER_API_KEY=sk-nc-YOUR_KEY
+NER_BASE_URL=https://api.nodecode.ai/v1
+NER_MODEL_NAME=nodecode-cyber-v1
+
+WONDERWALL_API_KEY=sk-nc-YOUR_KEY
+WONDERWALL_BASE_URL=https://api.nodecode.ai/v1
+WONDERWALL_MODEL_NAME=nodecode-cyber-v1
+
+# Nodecode 没有 ":online" 网络检索变体 - 留空并使用 SearXNG
+# (MIROSHARK_SEARXNG_BASE_URL) 做网络增强,或回退到默认模型。
+WEB_SEARCH_MODEL=
+
+# Nodecode 不提供嵌入模型 - 嵌入请单独配置本地 Ollama(如下)、
+# OpenAI 或 OpenRouter。
+EMBEDDING_PROVIDER=ollama
+EMBEDDING_MODEL=nomic-embed-text
+EMBEDDING_BASE_URL=http://localhost:11434
+EMBEDDING_API_KEY=
+EMBEDDING_DIMENSIONS=768
+```
+
+默认的 `LLM_DISABLE_REASONING=true` 会向 `https://api.nodecode.ai/v1` 发送 `reasoning_effort: "none"`,让短结构化调用和 `/api/settings/test-llm` 直接返回结果,不会把 token 预算消耗在思维链里。
+
+### 方案 A.6:为 Wonderwall 配置自定义端点
 
 Wonderwall 槽位(每个智能体的模拟循环,每次运行约 850–1650 次调用)允许独立的端点覆盖,这样你可以把高频调用路由到自部署的 vLLM、Modal/Replicate 部署、微调模型,或另一台主机上的 Ollama —— 同时把图谱构建、报告和 NER 留在托管提供商上。
 

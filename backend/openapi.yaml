@@ -8674,7 +8674,7 @@ components:
       properties:
         preset:
           type: string
-          enum: [cheap, atlascloud, local]
+          enum: [cheap, atlascloud, nodecode, local]
         preset_api_key: { type: string }
         llm:
           type: object

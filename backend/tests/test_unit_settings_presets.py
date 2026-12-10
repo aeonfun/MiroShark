@@ -95,6 +95,8 @@ def test_settings_snapshot_marks_cloud_presets_as_requiring_keys():
     }
     assert presets["atlascloud"]["needs_api_key"] is True
     assert "does not provide embedding models" in presets["atlascloud"]["note"]
+    assert presets["nodecode"]["needs_api_key"] is True
+    assert "does not provide embedding models" in presets["nodecode"]["note"]
     assert presets["cheap"]["needs_api_key"] is True
     assert presets["local"]["needs_api_key"] is False
 
@@ -166,3 +168,139 @@ def test_reapplying_same_preset_with_blank_key_keeps_existing_key(monkeypatch):
 
     for slot in ("LLM_API_KEY", "SMART_API_KEY", "NER_API_KEY", "WONDERWALL_API_KEY"):
         assert getattr(Config, slot) == "atlas-secret"
+
+
+def test_nodecode_preset_configures_openai_compatible_text_slots(monkeypatch):
+    tracked = {
+        "LLM_PROVIDER": "",
+        "LLM_BASE_URL": "",
+        "LLM_MODEL_NAME": "",
+        "LLM_API_KEY": "",
+        "SMART_PROVIDER": "",
+        "SMART_BASE_URL": "",
+        "SMART_MODEL_NAME": "",
+        "SMART_API_KEY": "",
+        "NER_BASE_URL": "",
+        "NER_MODEL_NAME": "",
+        "NER_API_KEY": "",
+        "WONDERWALL_BASE_URL": "",
+        "WONDERWALL_MODEL_NAME": "",
+        "WONDERWALL_API_KEY": "",
+        "EMBEDDING_PROVIDER": "ollama",
+        "EMBEDDING_BASE_URL": "http://localhost:11434",
+        "EMBEDDING_MODEL": "nomic-embed-text",
+        "EMBEDDING_API_KEY": "embedding-test-key",
+        "EMBEDDING_DIMENSIONS": 768,
+        "WEB_SEARCH_MODEL": "previous-search-model",
+    }
+    for name, value in tracked.items():
+        monkeypatch.setattr(Config, name, value)
+
+    with _make_app().test_client() as client:
+        response = client.post(
+            "/api/settings",
+            json={"preset": "nodecode", "preset_api_key": "sk-nc-test-key"},
+        )
+
+    assert response.status_code == 200
+    data = response.get_json()["data"]
+    assert data["llm"] == {
+        "provider": "openai",
+        "base_url": "https://api.nodecode.ai/v1",
+        "model_name": "nodecode-cyber-v1",
+        "api_key_masked": "****-key",
+        "has_api_key": True,
+    }
+    assert data["smart"]["base_url"] == "https://api.nodecode.ai/v1"
+    assert data["smart"]["model_name"] == "nodecode-cyber-v1"
+    assert data["ner"]["base_url"] == "https://api.nodecode.ai/v1"
+    assert data["ner"]["model_name"] == "nodecode-cyber-v1"
+    assert data["wonderwall"]["model_name"] == "nodecode-cyber-v1"
+    assert Config.WONDERWALL_BASE_URL == "https://api.nodecode.ai/v1"
+    assert Config.WONDERWALL_API_KEY == "sk-nc-test-key"
+    assert Config.EMBEDDING_PROVIDER == "ollama"
+    assert Config.EMBEDDING_BASE_URL == "http://localhost:11434"
+    assert Config.EMBEDDING_MODEL == "nomic-embed-text"
+    assert Config.EMBEDDING_API_KEY == "embedding-test-key"
+    assert Config.EMBEDDING_DIMENSIONS == 768
+    assert Config.WEB_SEARCH_MODEL == ""
+
+
+def test_switching_from_nodecode_clears_wonderwall_and_stale_keys(monkeypatch):
+    for slot in ("LLM_API_KEY", "SMART_API_KEY", "NER_API_KEY", "WONDERWALL_API_KEY"):
+        monkeypatch.setattr(Config, slot, "")
+    monkeypatch.setattr(Config, "WONDERWALL_BASE_URL", "")
+
+    with _make_app().test_client() as client:
+        assert client.post(
+            "/api/settings",
+            json={"preset": "nodecode", "preset_api_key": "sk-nc-secret"},
+        ).status_code == 200
+        assert Config.WONDERWALL_BASE_URL == "https://api.nodecode.ai/v1"
+        assert Config.WONDERWALL_API_KEY == "sk-nc-secret"
+
+        # Reapplying Nodecode with a blank key preserves the existing key.
+        assert client.post(
+            "/api/settings",
+            json={"preset": "nodecode", "preset_api_key": ""},
+        ).status_code == 200
+        assert Config.LLM_API_KEY == "sk-nc-secret"
+
+        # Switching to another provider with a blank key clears stale Nodecode keys.
+        assert client.post(
+            "/api/settings",
+            json={"preset": "atlascloud", "preset_api_key": ""},
+        ).status_code == 200
+        for slot in ("LLM_API_KEY", "SMART_API_KEY", "NER_API_KEY", "WONDERWALL_API_KEY"):
+            assert getattr(Config, slot) == "", f"{slot} leaked stale Nodecode key"
+
+        # Switching back to cheap clears Wonderwall overrides.
+        assert client.post(
+            "/api/settings",
+            json={"preset": "nodecode", "preset_api_key": "sk-nc-secret"},
+        ).status_code == 200
+        assert client.post(
+            "/api/settings",
+            json={"preset": "cheap", "preset_api_key": "openrouter-test-key"},
+        ).status_code == 200
+        assert Config.WONDERWALL_BASE_URL == ""
+        assert Config.WONDERWALL_API_KEY == ""
+
+
+def test_llm_client_disables_reasoning_for_nodecode_when_configured(monkeypatch):
+    from types import SimpleNamespace
+    from app.utils.llm_client import LLMClient
+
+    captured = []
+
+    class _StubCompletions:
+        def create(self, **kwargs):
+            captured.append(kwargs)
+            msg = SimpleNamespace(content="OK")
+            return SimpleNamespace(choices=[SimpleNamespace(message=msg)], usage=None)
+
+    monkeypatch.setattr(Config, "LLM_DISABLE_REASONING", True)
+    client = LLMClient(
+        api_key="sk-nc-test",
+        base_url="https://api.nodecode.ai/v1",
+        model="nodecode-cyber-v1",
+    )
+    client.client = SimpleNamespace(chat=SimpleNamespace(completions=_StubCompletions()))
+    assert client.chat([{"role": "user", "content": "hi"}], max_tokens=8) == "OK"
+    assert captured[-1]["extra_body"] == {"reasoning_effort": "none"}
+
+    # Respect LLM_DISABLE_REASONING=false when explicitly disabled.
+    monkeypatch.setattr(Config, "LLM_DISABLE_REASONING", False)
+    assert client.chat([{"role": "user", "content": "hi"}], max_tokens=8) == "OK"
+    assert "extra_body" not in captured[-1]
+
+    # Do not match lookalike hostnames.
+    monkeypatch.setattr(Config, "LLM_DISABLE_REASONING", True)
+    other = LLMClient(
+        api_key="sk-other",
+        base_url="https://api.nodecode.ai.example.com/v1",
+        model="nodecode-cyber-v1",
+    )
+    other.client = SimpleNamespace(chat=SimpleNamespace(completions=_StubCompletions()))
+    assert other.chat([{"role": "user", "content": "hi"}], max_tokens=8) == "OK"
+    assert "extra_body" not in captured[-1]

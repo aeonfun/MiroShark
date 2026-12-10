@@ -59,6 +59,19 @@ Embeddings use `openai/text-embedding-3-large` at `https://api.orcarouter.ai` (t
 
 > **Latency note** — the OpenRouter-only `reasoning: {enabled: false}` injection does not apply to OrcaRouter base URLs, so keep the high-volume slots on the fast picks above (Wonderwall → `openai/gpt-4o-mini`, Default → `openai/gpt-5.5`).
 
+### Nodecode preset
+
+[Nodecode](https://nodecode.ai/docs/cyber) provides an OpenAI-compatible API at `https://api.nodecode.ai/v1` serving `nodecode-cyber-v1` (1,048,576 context / 131,072 max output). One key (`sk-nc-...`, `NODECODE_API_KEY`) covers all four text slots via the `nodecode` Settings preset, [`.env.example`](../.env.example), or `docs/INSTALL.md` -> [Option A.5](INSTALL.md#option-a5-nodecode).
+
+| Slot | Model | Notes |
+|---|---|---|
+| Default | `nodecode-cyber-v1` | Persona generation, sim config, memory compaction |
+| Smart | `nodecode-cyber-v1` | Report ReACT loop |
+| NER | `nodecode-cyber-v1` | Structured JSON; `LLM_DISABLE_REASONING=true` sends `reasoning_effort: "none"` to `api.nodecode.ai` |
+| Wonderwall | `nodecode-cyber-v1` | Agent simulation loop via `WONDERWALL_BASE_URL=https://api.nodecode.ai/v1` |
+
+Nodecode does not serve embedding models - configure `EMBEDDING_*` separately (for example local Ollama `nomic-embed-text`, OpenAI, or OpenRouter). Nodecode also has no `:online` web-search variants - leave `WEB_SEARCH_MODEL=` blank and use `MIROSHARK_SEARXNG_BASE_URL` for grounded enrichment, or let the default model act as a fallback.
+
 ## Local mode (Ollama)
 
 > **Context override required.** Ollama defaults to 4096 tokens, but MiroShark prompts need 10–30k. Create a custom Modelfile:
