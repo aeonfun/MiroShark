@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="../docs/images/hero-animated.svg" alt="MiroShark — Simulate anything for $1 in under 10 minutes with 100+ grounded agents. The pipeline flows input → build world → swarm → report. Keywords: multi-agent simulation, social simulation, swarm intelligence, agent-based modeling, LLM agents, prediction market, scenario testing." width="100%" />
+  <img src="../docs/images/readme-hero.jpg" alt="MiroShark - simulate anything for $1 in under 10 minutes with 100+ grounded agents. Shown as the MiroShark mark, a dashed circle with an orange shark fin, inside a white ring over a dusk sky and a sea of clouds." width="100%" />
 </p>
 
 <h1 align="center">Simulate <em>anything.</em></h1>
