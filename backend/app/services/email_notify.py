@@ -52,13 +52,13 @@ Message shape (``multipart/alternative``)::
       Bearish:  25.0%  ██░░░░░░░░
       Quality:  Excellent
       Scale:    248 agents · 20 rounds
-      View:     https://miroshark.app/share/sim_x
+      View:     https://miroshark.example.com/share/sim_x
 
     [html]
       <h2>Will the SEC approve XYZ?</h2>
       <p><strong>Bullish:</strong> 62.0% (green span)</p>
       …
-      <a href="https://miroshark.app/share/sim_x">View simulation →</a>
+      <a href="https://miroshark.example.com/share/sim_x">View simulation →</a>
 """
 
 from __future__ import annotations

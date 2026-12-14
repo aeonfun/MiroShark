@@ -26,14 +26,14 @@ Either set environment variables before launching MiroShark:
 
 ```bash
 WEBHOOK_URL=https://hooks.slack.com/services/T0XXX/B0YYY/abcSECRETxyz
-PUBLIC_BASE_URL=https://miroshark.app           # optional, see below
+PUBLIC_BASE_URL=https://miroshark.example.com           # optional, see below
 WEBHOOK_SECRET=                                  # optional, see "Verifying webhook signatures" below
 WEBHOOK_EVENTS=                                  # optional, see "Filtering events" below
 ```
 
 …or open **Settings → Integrations · Webhook** and paste the URL there. Settings changes apply at runtime — no restart.
 
-`PUBLIC_BASE_URL` is the publicly-reachable base of your MiroShark deployment (e.g. `https://miroshark.app`). When set, the payload contains absolute `share_url` and `share_card_url` fields so Slack / Discord auto-unfurl with the simulation card. Leave it blank if you only need relative paths and your consumer can build absolute URLs itself.
+`PUBLIC_BASE_URL` is the publicly-reachable base of your MiroShark deployment (e.g. `https://miroshark.example.com`). When set, the payload contains absolute `share_url` and `share_card_url` fields so Slack / Discord auto-unfurl with the simulation card. Leave it blank if you only need relative paths and your consumer can build absolute URLs itself.
 
 `WEBHOOK_SECRET` is the shared secret used to HMAC-sign every dispatched payload — see [Verifying webhook signatures](#verifying-webhook-signatures) below. Leave it blank to skip signing (existing integrations continue working unchanged). Generate a fresh value with `python -c 'import secrets; print(secrets.token_hex(32))'` and paste it into both the MiroShark `.env` and your consumer's environment.
 
@@ -61,8 +61,8 @@ WEBHOOK_EVENTS=                                  # optional, see "Filtering even
   "resolution_outcome": "YES",
   "share_path": "/share/sim_abc123def456",
   "share_card_path": "/api/simulation/sim_abc123def456/share-card.png",
-  "share_url": "https://miroshark.app/share/sim_abc123def456",
-  "share_card_url": "https://miroshark.app/api/simulation/sim_abc123def456/share-card.png",
+  "share_url": "https://miroshark.example.com/share/sim_abc123def456",
+  "share_card_url": "https://miroshark.example.com/api/simulation/sim_abc123def456/share-card.png",
   "created_at": "2026-04-26T10:12:34",
   "completed_at": "2026-04-26T10:35:11",
   "parent_simulation_id": null,

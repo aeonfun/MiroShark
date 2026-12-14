@@ -26,13 +26,13 @@ MiroShark 会在某次模拟到达终态(`completed` 或 `failed`)的瞬间,向�
 
 ```bash
 WEBHOOK_URL=https://hooks.slack.com/services/T0XXX/B0YYY/abcSECRETxyz
-PUBLIC_BASE_URL=https://miroshark.app           # optional, see below
+PUBLIC_BASE_URL=https://miroshark.example.com           # optional, see below
 WEBHOOK_SECRET=                                  # optional,见下方「验证 webhook 签名」
 ```
 
 ……要么打开 **设置 → Integrations · Webhook** 在那里粘贴 URL。设置改动会在运行时生效 — 无需重启。
 
-`PUBLIC_BASE_URL` 是你 MiroShark 部署对外公开可达的根地址(例如 `https://miroshark.app`)。设置之后,载荷会包含绝对路径的 `share_url` 与 `share_card_url` 字段,让 Slack / Discord 自动展开模拟卡片。如果你只需要相对路径并且消费方能自己拼绝对 URL,留空即可。
+`PUBLIC_BASE_URL` 是你 MiroShark 部署对外公开可达的根地址(例如 `https://miroshark.example.com`)。设置之后,载荷会包含绝对路径的 `share_url` 与 `share_card_url` 字段,让 Slack / Discord 自动展开模拟卡片。如果你只需要相对路径并且消费方能自己拼绝对 URL,留空即可。
 
 `WEBHOOK_SECRET` 是用于对每次出站载荷做 HMAC 签名的共享密钥 — 详见下文[验证 webhook 签名](#验证-webhook-签名)。留空可跳过签名(已有集成无需任何改动即可继续工作)。用 `python -c 'import secrets; print(secrets.token_hex(32))'` 生成一个新的随机值,并把它同时设置到 MiroShark 的 `.env` 和你的消费端环境中。
 
@@ -58,8 +58,8 @@ WEBHOOK_SECRET=                                  # optional,见下方「验证 w
   "resolution_outcome": "YES",
   "share_path": "/share/sim_abc123def456",
   "share_card_path": "/api/simulation/sim_abc123def456/share-card.png",
-  "share_url": "https://miroshark.app/share/sim_abc123def456",
-  "share_card_url": "https://miroshark.app/api/simulation/sim_abc123def456/share-card.png",
+  "share_url": "https://miroshark.example.com/share/sim_abc123def456",
+  "share_card_url": "https://miroshark.example.com/api/simulation/sim_abc123def456/share-card.png",
   "created_at": "2026-04-26T10:12:34",
   "completed_at": "2026-04-26T10:35:11",
   "parent_simulation_id": null,

@@ -233,7 +233,7 @@ def build_sitemap(
     so they get distinct priorities; both are crawler-discoverable
     entry points into the simulation.
 
-    ``base_url`` is the absolute URL prefix (``https://miroshark.app``).
+    ``base_url`` is the absolute URL prefix (``https://miroshark.example.com``).
     Falls back to a relative ``/share/<id>`` ``<loc>`` only if the
     caller supplies ``""`` — the spec requires absolute URLs in
     production but tests don't have a public host, and a relative

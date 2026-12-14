@@ -205,7 +205,7 @@ class Config:
     # Settings modal — see app/services/webhook_service.py.
     WEBHOOK_URL = os.environ.get('WEBHOOK_URL', '')
 
-    # Public base URL of this deployment (e.g. ``https://miroshark.app``).
+    # Public base URL of this deployment (e.g. ``https://miroshark.example.com``).
     # When set, the outbound webhook payload includes absolute
     # ``share_url`` + ``share_card_url`` fields so Slack / Discord
     # consumers get rich unfurling out of the box. Without it, only the

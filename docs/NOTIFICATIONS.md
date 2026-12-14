@@ -116,7 +116,7 @@ SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
 SMTP_USER=miroshark-bot@example.com
 SMTP_PASSWORD=<gmail-app-password>     # NOT your regular password
-SMTP_FROM=alerts@miroshark.app         # optional — defaults to miroshark-notify@<host>
+SMTP_FROM=alerts@miroshark.example.com         # optional — defaults to miroshark-notify@<host>
 SMTP_TO=research@example.com,ops@example.com
 ```
 
