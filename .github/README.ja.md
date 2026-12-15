@@ -1,16 +1,26 @@
 <p align="center">
-  <img src="../docs/images/miroshark-logo.jpg" alt="MiroShark" width="120" />
+  <img src="../docs/images/readme-hero.jpg" alt="MiroShark - simulate anything for $1 in under 10 minutes with 100+ grounded agents. Shown as the MiroShark mark, a dashed circle with an orange shark fin, inside a white ring over a dusk sky and a sea of clouds." width="100%" />
 </p>
 
 <h1 align="center">MiroShark</h1>
 
 <p align="center">
-  <a href="https://www.miroshark.xyz/docs"><img src="https://img.shields.io/badge/Docs-miroshark.xyz-blue?style=flat-square&logo=gitbook&logoColor=white&labelColor=1a1a2e" alt="ドキュメント"></a>
-  <a href="https://github.com/aeonfun/MiroShark/stargazers"><img src="https://img.shields.io/github/stars/aeonfun/MiroShark?style=flat-square&logo=github" alt="GitHub stars"></a>
-  <a href="https://github.com/aeonfun/MiroShark/network/members"><img src="https://img.shields.io/github/forks/aeonfun/MiroShark?style=flat-square&logo=github" alt="GitHub forks"></a>
-  <a href="https://x.com/miroshark_"><img src="https://img.shields.io/badge/%40miroshark__-black?style=flat-square&logo=x&labelColor=000000" alt="@miroshark_ on X"></a>
-  <a href="https://bankr.bot/discover/0xd7bc6a05a56655fb2052f742b012d1dfd66e1ba3"><img src="https://img.shields.io/badge/%24miroshark%20on-Bankr-orange?style=flat-square&labelColor=1a1a2e" alt="$miroshark on Bankr"></a>
+  <strong>Star us&nbsp;❤️&nbsp;→</strong>&nbsp;&nbsp;
+  <a href="https://github.com/aeonfun/MiroShark/stargazers"><img src="../docs/images/btn-star.svg" alt="Star MiroShark on GitHub" height="34" align="absmiddle"></a>&nbsp;&nbsp;
+  <a href="https://www.aeon.fun/products#miroshark"><img src="../docs/images/btn-site.svg" alt="MiroShark on aeon.fun" height="34" align="absmiddle"></a>&nbsp;&nbsp;
+  <a href="https://x.com/aeonframework"><img src="../docs/images/btn-x.svg" alt="@aeonframework on X" height="34" align="absmiddle"></a>
 </p>
+
+<div align="center">
+
+[![stars](https://img.shields.io/github/stars/aeonfun/MiroShark?style=flat-square&label=stars&color=F4EFE1&labelColor=0d0c0a&logo=github&logoColor=F4EFE1)](https://github.com/aeonfun/MiroShark/stargazers)
+[![forks](https://img.shields.io/github/forks/aeonfun/MiroShark?style=flat-square&label=forks&color=F4EFE1&labelColor=0d0c0a&logo=github&logoColor=F4EFE1)](https://github.com/aeonfun/MiroShark/network/members)
+[![license](https://img.shields.io/badge/license-AGPL--3.0-F4EFE1?style=flat-square&labelColor=0d0c0a)](../LICENSE)
+[![python](https://img.shields.io/badge/python-3.11+-F4EFE1?style=flat-square&labelColor=0d0c0a)](https://www.python.org/)
+[![node](https://img.shields.io/badge/node-18+-F4EFE1?style=flat-square&labelColor=0d0c0a)](https://nodejs.org/)
+[![dataset](https://img.shields.io/badge/dataset-social--prediction--market--sim-F4EFE1?style=flat-square&labelColor=0d0c0a&logo=huggingface&logoColor=F4EFE1)](https://huggingface.co/datasets/MiroShark/social-prediction-market-sim)
+
+</div>
 
 <p align="center">
   <a href="README.md">English</a> · <a href="README.zh-CN.md">中文</a> · <b>日本語</b> · <a href="README.fr.md">Français</a>
@@ -136,8 +146,6 @@ cp .env.example .env
 ## ライセンス
 
 AGPL-3.0。[LICENSE](../LICENSE) を参照してください。
-
-プロジェクトを支援する:`0xd7bc6a05a56655fb2052f742b012d1dfd66e1ba3`
 
 ## Star History
 
