@@ -2,32 +2,28 @@
   <img src="../docs/images/readme-hero.jpg" alt="MiroShark - simulate anything for $1 in under 10 minutes with 100+ grounded agents. Shown as the MiroShark mark, a dashed circle with an orange shark fin, inside a white ring over a dusk sky and a sea of clouds." width="100%" />
 </p>
 
-<h1 align="center">Simulate <em>anything.</em></h1>
+<h1 align="center">MiroShark</h1>
 
 <p align="center">
   <strong>Star us&nbsp;❤️&nbsp;→</strong>&nbsp;&nbsp;
   <a href="https://github.com/aeonfun/MiroShark/stargazers"><img src="../docs/images/btn-star.svg" alt="Star MiroShark on GitHub" height="34" align="absmiddle"></a>&nbsp;&nbsp;
-  <a href="https://www.miroshark.xyz"><img src="../docs/images/btn-site.svg" alt="miroshark.xyz" height="34" align="absmiddle"></a>&nbsp;&nbsp;
-  <a href="https://www.miroshark.xyz/docs"><img src="../docs/images/btn-docs.svg" alt="MiroShark docs" height="34" align="absmiddle"></a>&nbsp;&nbsp;
-  <a href="https://x.com/miroshark_"><img src="../docs/images/btn-x.svg" alt="@miroshark_ on X" height="34" align="absmiddle"></a>&nbsp;&nbsp;
-  <a href="https://bankr.bot/discover/0xd7bc6a05a56655fb2052f742b012d1dfd66e1ba3"><img src="../docs/images/btn-bankr.svg" alt="$miroshark on Bankr" height="34" align="absmiddle"></a>
+  <a href="https://www.aeon.fun/products#miroshark"><img src="../docs/images/btn-site.svg" alt="MiroShark on aeon.fun" height="34" align="absmiddle"></a>&nbsp;&nbsp;
+  <a href="https://x.com/aeonframework"><img src="../docs/images/btn-x.svg" alt="@aeonframework on X" height="34" align="absmiddle"></a>
 </p>
 
 <p align="center">
-  <b>$1</b> · per simulation &nbsp;·&nbsp; <b>10 min</b> · first result &nbsp;·&nbsp; <b>100+</b> · grounded agents
-</p>
-<p align="center">
-  <b>Grounded</b> · real personas &nbsp;·&nbsp; <b>Cross-platform</b> · X, Reddit, markets &nbsp;·&nbsp; <b>Cited</b> · real posts &amp; trades
+  <strong>Simulate anything, for $1 and less than 10 min.</strong><br>
+  100+ grounded agents react on X, Reddit and prediction markets, citing real posts and trades.
 </p>
 
 <div align="center">
 
-[![stars](https://img.shields.io/github/stars/aeonfun/MiroShark?style=flat-square&label=stars&color=8B5CF6)](https://github.com/aeonfun/MiroShark/stargazers)
-[![forks](https://img.shields.io/github/forks/aeonfun/MiroShark?style=flat-square&label=forks&color=F97316)](https://github.com/aeonfun/MiroShark/network/members)
-[![license](https://img.shields.io/badge/license-AGPL--3.0-8B5CF6?style=flat-square)](../LICENSE)
-[![python](https://img.shields.io/badge/python-3.11+-3572A5?style=flat-square)](https://www.python.org/)
-[![node](https://img.shields.io/badge/node-18+-16A534?style=flat-square)](https://nodejs.org/)
-[![dataset](https://img.shields.io/badge/dataset-social--prediction--market--sim-FFD21E?style=flat-square&logo=huggingface&logoColor=black)](https://huggingface.co/datasets/MiroShark/social-prediction-market-sim)
+[![stars](https://img.shields.io/github/stars/aeonfun/MiroShark?style=flat-square&label=stars&color=F4EFE1&labelColor=0d0c0a&logo=github&logoColor=F4EFE1)](https://github.com/aeonfun/MiroShark/stargazers)
+[![forks](https://img.shields.io/github/forks/aeonfun/MiroShark?style=flat-square&label=forks&color=F4EFE1&labelColor=0d0c0a&logo=github&logoColor=F4EFE1)](https://github.com/aeonfun/MiroShark/network/members)
+[![license](https://img.shields.io/badge/license-AGPL--3.0-F4EFE1?style=flat-square&labelColor=0d0c0a)](../LICENSE)
+[![python](https://img.shields.io/badge/python-3.11+-F4EFE1?style=flat-square&labelColor=0d0c0a)](https://www.python.org/)
+[![node](https://img.shields.io/badge/node-18+-F4EFE1?style=flat-square&labelColor=0d0c0a)](https://nodejs.org/)
+[![dataset](https://img.shields.io/badge/dataset-social--prediction--market--sim-F4EFE1?style=flat-square&labelColor=0d0c0a&logo=huggingface&logoColor=F4EFE1)](https://huggingface.co/datasets/MiroShark/social-prediction-market-sim)
 
 </div>
 
@@ -146,14 +142,11 @@ cp .env.example .env    # paste one OpenRouter key
 
 <table width="100%" border="0" cellspacing="0" role="presentation">
   <tr>
-    <td align="center" valign="middle" width="33%">
-      <a href="https://x.com/miroshark_" title="Follow @miroshark_ on X"><img src="../docs/images/comm-x.jpg" alt="Follow @miroshark_ on X for launches, demos, and updates." width="100%"/></a>
+    <td align="center" valign="middle" width="50%">
+      <a href="https://x.com/aeonframework" title="Follow @aeonframework on X"><img src="../docs/images/comm-x.jpg" alt="Follow @aeonframework on X for launches, demos, and updates." width="100%"/></a>
     </td>
-    <td align="center" valign="middle" width="33%">
+    <td align="center" valign="middle" width="50%">
       <a href="https://www.miroshark.xyz/docs" title="Read the MiroShark docs"><img src="../docs/images/comm-docs.jpg" alt="Read the MiroShark documentation." width="100%"/></a>
-    </td>
-    <td align="center" valign="middle" width="33%">
-      <a href="https://bankr.bot/discover/0xd7bc6a05a56655fb2052f742b012d1dfd66e1ba3" title="$miroshark on Bankr"><img src="../docs/images/comm-bankr.jpg" alt="$miroshark token on Bankr." width="100%"/></a>
     </td>
   </tr>
 </table>
@@ -173,12 +166,12 @@ cp .env.example .env    # paste one OpenRouter key
 
 <p align="center">
   📝 <a href="CONTRIBUTING.md"><b>Contributing guide</b></a> &nbsp;·&nbsp;
-  💬 <a href="https://x.com/miroshark_"><b>Say hi on X</b></a>
+  💬 <a href="https://x.com/aeonframework"><b>Say hi on X</b></a>
 </p>
 
 <br/><br/>
 
-<p align="center"><sub>AGPL-3.0 · Support the project: <code>0xd7bc6a05a56655fb2052f742b012d1dfd66e1ba3</code> 🦈</sub></p>
+<p align="center"><sub>AGPL-3.0 🦈</sub></p>
 
 ---
 
