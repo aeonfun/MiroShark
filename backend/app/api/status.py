@@ -90,7 +90,7 @@ def get_platform_status() -> Response:
     try:
         surface_count = surfaces_catalog_service.catalog_count()
     except Exception as exc:  # noqa: BLE001 — defensive: never tank the probe
-        logger.warning(
+        logger.exception(
             f"platform-status: surface_count read failed, defaulting to 0: {exc}"
         )
         surface_count = 0
@@ -101,8 +101,8 @@ def get_platform_status() -> Response:
             surface_count=surface_count,
         )
     except Exception as exc:
-        logger.error(f"Failed to build platform status: {exc}")
-        return jsonify({"success": False, "error": str(exc)}), 500
+        logger.exception(f"Failed to build platform status: {exc}")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
     response = jsonify({"success": True, "data": payload})
     response.headers["Cache-Control"] = _cache_header()

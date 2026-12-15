@@ -29,6 +29,7 @@ from ..utils.validation import validate_simulation_id
 from .graph_tools import (
     GraphToolsService
 )
+from ..utils.validation import safe_join
 
 logger = get_logger('miroshark.report_agent')
 
@@ -72,7 +73,7 @@ class ReportLogger:
             report_id: Report ID, used to determine log file path
         """
         self.report_id = report_id
-        self.log_file_path = os.path.join(
+        self.log_file_path = safe_join(
             Config.UPLOAD_FOLDER, 'reports', report_id, 'agent_log.jsonl'
         )
         self.start_time = datetime.now()
@@ -318,7 +319,7 @@ class ReportConsoleLogger:
             report_id: Report ID, used to determine log file path
         """
         self.report_id = report_id
-        self.log_file_path = os.path.join(
+        self.log_file_path = safe_join(
             Config.UPLOAD_FOLDER, 'reports', report_id, 'console_log.txt'
         )
         self._ensure_log_file()
@@ -1661,8 +1662,8 @@ class ReportAgent:
         """Find the simulation directory (tries multiple locations)."""
         validate_simulation_id(self.simulation_id)
         candidates = [
-            os.path.join(Config.UPLOAD_FOLDER, 'simulations', self.simulation_id),
-            os.path.join(os.path.dirname(__file__), '..', '..', 'pipeline_test_output', self.simulation_id),
+            safe_join(Config.UPLOAD_FOLDER, 'simulations', self.simulation_id),
+            safe_join(os.path.join(os.path.dirname(__file__), '..', '..', 'pipeline_test_output'), self.simulation_id),
         ]
         for path in candidates:
             if os.path.exists(path):
@@ -2793,7 +2794,7 @@ class ReportAgent:
                     os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
                     'logs', 'events.jsonl'
                 )
-                sim_dir = os.path.join(
+                sim_dir = safe_join(
                     os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
                     'uploads', 'simulations', self.simulation_id
                 ) if self.simulation_id else None
@@ -2984,7 +2985,7 @@ class ReportManager:
     @classmethod
     def _get_report_folder(cls, report_id: str) -> str:
         """Get report folder path"""
-        return os.path.join(cls.REPORTS_DIR, report_id)
+        return safe_join(cls.REPORTS_DIR, report_id)
     
     @classmethod
     def _ensure_report_folder(cls, report_id: str) -> str:
@@ -3505,7 +3506,7 @@ class ReportManager:
         
         if not os.path.exists(path):
             # Backward compatibility: check files stored directly in reports directory
-            old_path = os.path.join(cls.REPORTS_DIR, f"{report_id}.json")
+            old_path = safe_join(cls.REPORTS_DIR, f"{report_id}.json")
             if os.path.exists(old_path):
                 path = old_path
             else:
@@ -3651,8 +3652,8 @@ class ReportManager:
         
         # Backward compatibility: delete individual files
         deleted = False
-        old_json_path = os.path.join(cls.REPORTS_DIR, f"{report_id}.json")
-        old_md_path = os.path.join(cls.REPORTS_DIR, f"{report_id}.md")
+        old_json_path = safe_join(cls.REPORTS_DIR, f"{report_id}.json")
+        old_md_path = safe_join(cls.REPORTS_DIR, f"{report_id}.md")
         
         if os.path.exists(old_json_path):
             os.remove(old_json_path)

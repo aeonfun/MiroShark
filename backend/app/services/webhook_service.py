@@ -63,6 +63,7 @@ from typing import Any, Dict, List, Optional, Tuple, TypedDict
 
 from ..utils.logger import get_logger
 from .simulation_run_state import SimulationRunState
+from ..utils.validation import safe_join
 
 logger = get_logger('miroshark.webhook')
 
@@ -988,9 +989,10 @@ def fire_webhook_for_simulation(
         # Mirror the path SimulationRunner.RUN_STATE_DIR uses.
         try:
             from ..config import Config
-            sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+            sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         except Exception:
-            sim_dir = simulation_id
+            logger.warning("Webhook skipped: invalid simulation id")
+            return
 
     if base_url is None:
         base_url = _resolve_base_url()
@@ -1113,9 +1115,9 @@ def retry_webhook_for_simulation(
     if sim_dir is None:
         try:
             from ..config import Config
-            sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+            sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         except Exception:
-            sim_dir = simulation_id
+            return {"queued": False, "error": "invalid simulation id"}
 
     if base_url is None:
         base_url = _resolve_base_url()

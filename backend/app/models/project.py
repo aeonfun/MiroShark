@@ -13,6 +13,7 @@ from typing import Dict, Any, List, Optional, TypedDict
 from enum import Enum
 from dataclasses import dataclass, field
 from ..config import Config
+from ..utils.validation import safe_join
 
 _SAFE_PROJECT_ID = re.compile(r'^[a-zA-Z0-9_-]{1,128}$')
 
@@ -130,7 +131,7 @@ class ProjectManager:
     def _get_project_dir(cls, project_id: str) -> str:
         """Get project directory path"""
         _validate_project_id(project_id)
-        return os.path.join(cls.PROJECTS_DIR, project_id)
+        return safe_join(cls.PROJECTS_DIR, project_id)
 
     @classmethod
     def _get_project_meta_path(cls, project_id: str) -> str:

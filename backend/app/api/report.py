@@ -4,7 +4,6 @@ Provides simulation report generation, retrieval, and conversation endpoints
 """
 
 import os
-import traceback
 import threading
 from flask import request, jsonify, send_file, current_app
 
@@ -30,7 +29,8 @@ def _validate_url_simulation_id():
         try:
             validate_simulation_id(sim_id)
         except ValueError as exc:
-            return jsonify({"success": False, "error": str(exc)}), 400
+            logger.info("Request rejected: %s", exc)
+            return jsonify({"success": False, "error": "Invalid request"}), 400
 
 
 # ============== Report Generation Endpoints ==============
@@ -73,7 +73,8 @@ def generate_report():
         try:
             validate_simulation_id(simulation_id)
         except ValueError as exc:
-            return jsonify({"success": False, "error": str(exc)}), 400
+            logger.info("Request rejected: %s", exc)
+            return jsonify({"success": False, "error": "Invalid request"}), 400
 
         force_regenerate = data.get('force_regenerate', False)
 
@@ -208,7 +209,7 @@ def generate_report():
                         task_manager.fail_task(task_id, report.error or "Report generation failed")
 
                 except Exception as e:
-                    logger.error(f"Report generation failed: {str(e)}")
+                    logger.exception(f"Report generation failed: {str(e)}")
                     task_manager.fail_task(task_id, str(e))
 
         # Start background thread
@@ -228,11 +229,10 @@ def generate_report():
         })
 
     except Exception as e:
-        logger.error(f"Failed to start report generation task: {str(e)}")
+        logger.exception(f"Failed to start report generation task: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -268,7 +268,8 @@ def get_generate_status():
             try:
                 validate_simulation_id(simulation_id)
             except ValueError as exc:
-                return jsonify({"success": False, "error": str(exc)}), 400
+                logger.info("Request rejected: %s", exc)
+                return jsonify({"success": False, "error": "Invalid request"}), 400
 
         # If simulation_id is provided, first check if a completed report exists
         if simulation_id:
@@ -311,10 +312,10 @@ def get_generate_status():
         })
 
     except Exception as e:
-        logger.error(f"Failed to query task status: {str(e)}")
+        logger.exception(f"Failed to query task status: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e)
+            "error": "Internal server error"
         }), 500
 
 
@@ -355,11 +356,10 @@ def get_report(report_id: str):
         })
 
     except Exception as e:
-        logger.error(f"Failed to get report: {str(e)}")
+        logger.exception(f"Failed to get report: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -399,11 +399,10 @@ def get_report_by_simulation(simulation_id: str):
         })
 
     except Exception as e:
-        logger.error(f"Failed to get report: {str(e)}")
+        logger.exception(f"Failed to get report: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -446,11 +445,10 @@ def download_report(report_id: str):
         )
 
     except Exception as e:
-        logger.error(f"Failed to download report: {str(e)}")
+        logger.exception(f"Failed to download report: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -473,11 +471,10 @@ def delete_report(report_id: str):
         })
 
     except Exception as e:
-        logger.error(f"Failed to delete report: {str(e)}")
+        logger.exception(f"Failed to delete report: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -526,7 +523,8 @@ def chat_with_report_agent():
         try:
             validate_simulation_id(simulation_id)
         except ValueError as exc:
-            return jsonify({"success": False, "error": str(exc)}), 400
+            logger.info("Request rejected: %s", exc)
+            return jsonify({"success": False, "error": "Invalid request"}), 400
 
         if not message:
             return jsonify({
@@ -584,11 +582,10 @@ def chat_with_report_agent():
         })
 
     except Exception as e:
-        logger.error(f"Chat failed: {str(e)}")
+        logger.exception(f"Chat failed: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -635,11 +632,10 @@ def check_report_status(simulation_id: str):
         })
 
     except Exception as e:
-        logger.error(f"Failed to check report status: {str(e)}")
+        logger.exception(f"Failed to check report status: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -696,11 +692,10 @@ def get_agent_log(report_id: str):
         })
 
     except Exception as e:
-        logger.error(f"Failed to get Agent log: {str(e)}")
+        logger.exception(f"Failed to get Agent log: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -730,11 +725,10 @@ def stream_agent_log(report_id: str):
         })
 
     except Exception as e:
-        logger.error(f"Failed to get Agent log: {str(e)}")
+        logger.exception(f"Failed to get Agent log: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -778,11 +772,10 @@ def get_console_log(report_id: str):
         })
 
     except Exception as e:
-        logger.error(f"Failed to get console log: {str(e)}")
+        logger.exception(f"Failed to get console log: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -812,11 +805,10 @@ def stream_console_log(report_id: str):
         })
 
     except Exception as e:
-        logger.error(f"Failed to get console log: {str(e)}")
+        logger.exception(f"Failed to get console log: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -871,11 +863,10 @@ def search_graph_tool():
         })
 
     except Exception as e:
-        logger.error(f"Graph search failed: {str(e)}")
+        logger.exception(f"Graph search failed: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -920,9 +911,8 @@ def get_graph_statistics_tool():
         })
 
     except Exception as e:
-        logger.error(f"Failed to get graph statistics: {str(e)}")
+        logger.exception(f"Failed to get graph statistics: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500

@@ -254,7 +254,7 @@ def _probe_neo4j() -> Dict[str, Any]:
                 result['graph_count'] = 0
                 result['entity_count'] = 0
     except Exception as e:  # noqa: BLE001 — surface every Neo4j failure mode
-        logger.warning('MCP status: Neo4j probe failed: %s', e)
+        logger.exception('MCP status: Neo4j probe failed: %s', e)
         result['error'] = str(e)
 
     return result

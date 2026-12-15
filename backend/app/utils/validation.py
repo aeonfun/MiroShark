@@ -2,6 +2,7 @@
 Input validation utilities for path-safety and sanitization.
 """
 
+import os
 import re
 
 
@@ -43,3 +44,25 @@ def validate_simulation_id(simulation_id: str) -> str:
         )
 
     return simulation_id
+
+
+def safe_join(base: str, *parts: str) -> str:
+    """
+    Join ``parts`` onto ``base`` and make sure the result stays inside it.
+
+    Every path built from a request value (simulation, report, project or
+    share-token ids) goes through here. The joined path is normalised and
+    must sit strictly under the normalised ``base``, so ``..``, absolute
+    parts and other traversal tricks are rejected before any file access.
+
+    Returns:
+        The normalised absolute path.
+
+    Raises:
+        ValueError: If the joined path would escape ``base``.
+    """
+    root = os.path.normpath(os.path.abspath(base))
+    full = os.path.normpath(os.path.join(root, *[str(p) for p in parts]))
+    if not full.startswith(root + os.sep):
+        raise ValueError("path escapes its base directory")
+    return full

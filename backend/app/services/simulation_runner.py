@@ -25,6 +25,7 @@ from .simulation_ipc import SimulationIPCClient
 # Run-state types live in a leaf module (breaks the notify/runner import cycle).
 # RunnerStatus is also imported from here by app.api.simulation.
 from .simulation_run_state import RunnerStatus, AgentAction, SimulationRunState
+from ..utils.validation import safe_join
 
 logger = get_logger('miroshark.simulation_runner')
 
@@ -127,7 +128,7 @@ class SimulationRunner:
     def _load_run_state(cls, simulation_id: str) -> Optional[SimulationRunState]:
         """Load run state from file"""
         validate_simulation_id(simulation_id)
-        state_file = os.path.join(cls.RUN_STATE_DIR, simulation_id, "run_state.json")
+        state_file = safe_join(cls.RUN_STATE_DIR, simulation_id, "run_state.json")
         if not os.path.exists(state_file):
             return None
         
@@ -189,7 +190,7 @@ class SimulationRunner:
     def _save_run_state(cls, state: SimulationRunState):
         """Save run state to file"""
         validate_simulation_id(state.simulation_id)
-        sim_dir = os.path.join(cls.RUN_STATE_DIR, state.simulation_id)
+        sim_dir = safe_join(cls.RUN_STATE_DIR, state.simulation_id)
         os.makedirs(sim_dir, exist_ok=True)
         state_file = os.path.join(sim_dir, "run_state.json")
         
@@ -248,7 +249,7 @@ class SimulationRunner:
             raise ValueError(f"Simulation is already running: {simulation_id}")
         
         # Load simulation config
-        sim_dir = os.path.join(cls.RUN_STATE_DIR, simulation_id)
+        sim_dir = safe_join(cls.RUN_STATE_DIR, simulation_id)
         config_path = os.path.join(sim_dir, "simulation_config.json")
         
         if not os.path.exists(config_path):
@@ -464,7 +465,7 @@ class SimulationRunner:
     @classmethod
     def _monitor_simulation(cls, simulation_id: str):
         """Monitor simulation process, parse action logs"""
-        sim_dir = os.path.join(cls.RUN_STATE_DIR, simulation_id)
+        sim_dir = safe_join(cls.RUN_STATE_DIR, simulation_id)
         
         # New log structure: per-platform action logs
         twitter_actions_log = os.path.join(sim_dir, "twitter", "actions.jsonl")
@@ -702,7 +703,7 @@ class SimulationRunner:
                                                 os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
                                                 'logs', 'events.jsonl'
                                             )
-                                            sim_dir = os.path.join(
+                                            sim_dir = safe_join(
                                                 os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
                                                 'uploads', 'simulations', state.simulation_id
                                             )
@@ -803,7 +804,7 @@ class SimulationRunner:
         Returns:
             True if all enabled platforms are completed
         """
-        sim_dir = os.path.join(cls.RUN_STATE_DIR, state.simulation_id)
+        sim_dir = safe_join(cls.RUN_STATE_DIR, state.simulation_id)
         twitter_log = os.path.join(sim_dir, "twitter", "actions.jsonl")
         reddit_log = os.path.join(sim_dir, "reddit", "actions.jsonl")
         polymarket_log = os.path.join(sim_dir, "polymarket", "actions.jsonl")
@@ -1018,7 +1019,7 @@ class SimulationRunner:
         Returns:
             Complete action list (sorted by timestamp, newest first)
         """
-        sim_dir = os.path.join(cls.RUN_STATE_DIR, simulation_id)
+        sim_dir = safe_join(cls.RUN_STATE_DIR, simulation_id)
         actions = []
         
         # Read Twitter action file (auto-set platform to twitter based on file path)
@@ -1100,7 +1101,7 @@ class SimulationRunner:
         AgentAction objects.  Skips event/bookkeeping lines.
         Each yielded dict has an extra '_platform' key.
         """
-        sim_dir = os.path.join(cls.RUN_STATE_DIR, simulation_id)
+        sim_dir = safe_join(cls.RUN_STATE_DIR, simulation_id)
         platform_files = [
             ("twitter",     os.path.join(sim_dir, "twitter",     "actions.jsonl")),
             ("reddit",      os.path.join(sim_dir, "reddit",      "actions.jsonl")),
@@ -1245,7 +1246,7 @@ class SimulationRunner:
             Cleanup result info
         """
         
-        sim_dir = os.path.join(cls.RUN_STATE_DIR, simulation_id)
+        sim_dir = safe_join(cls.RUN_STATE_DIR, simulation_id)
         
         if not os.path.exists(sim_dir):
             return {"success": True, "message": "Simulation directory does not exist, no cleanup needed"}
@@ -1292,7 +1293,7 @@ class SimulationRunner:
         # Clean up push notification subscriptions for this simulation
         try:
             from .push_notification_service import SUBSCRIPTIONS_DIR
-            sub_path = os.path.join(SUBSCRIPTIONS_DIR, f'{simulation_id}.json')
+            sub_path = safe_join(SUBSCRIPTIONS_DIR, f'{simulation_id}.json')
             lock_path = sub_path + '.lock'
             for p in (sub_path, lock_path):
                 if os.path.exists(p):
@@ -1375,7 +1376,7 @@ class SimulationRunner:
                     
                     # Also update state.json, set status to stopped
                     try:
-                        sim_dir = os.path.join(cls.RUN_STATE_DIR, simulation_id)
+                        sim_dir = safe_join(cls.RUN_STATE_DIR, simulation_id)
                         state_file = os.path.join(sim_dir, "state.json")
                         logger.info(f"Attempting to update state.json: {state_file}")
                         if os.path.exists(state_file):
@@ -1503,7 +1504,7 @@ class SimulationRunner:
         Returns:
             True indicates environment is alive, False indicates environment has closed
         """
-        sim_dir = os.path.join(cls.RUN_STATE_DIR, simulation_id)
+        sim_dir = safe_join(cls.RUN_STATE_DIR, simulation_id)
         if not os.path.exists(sim_dir):
             return False
 
@@ -1521,7 +1522,7 @@ class SimulationRunner:
         Returns:
             Status detail dict containing status, twitter_available, reddit_available, timestamp
         """
-        sim_dir = os.path.join(cls.RUN_STATE_DIR, simulation_id)
+        sim_dir = safe_join(cls.RUN_STATE_DIR, simulation_id)
         status_file = os.path.join(sim_dir, "env_status.json")
         
         default_status = {
@@ -1575,7 +1576,7 @@ class SimulationRunner:
             ValueError: Simulation does not exist or environment is not running
             TimeoutError: Response wait timed out
         """
-        sim_dir = os.path.join(cls.RUN_STATE_DIR, simulation_id)
+        sim_dir = safe_join(cls.RUN_STATE_DIR, simulation_id)
         if not os.path.exists(sim_dir):
             raise ValueError(f"Simulation does not exist: {simulation_id}")
 
@@ -1637,7 +1638,7 @@ class SimulationRunner:
             ValueError: Simulation does not exist or environment is not running
             TimeoutError: Response wait timed out
         """
-        sim_dir = os.path.join(cls.RUN_STATE_DIR, simulation_id)
+        sim_dir = safe_join(cls.RUN_STATE_DIR, simulation_id)
         if not os.path.exists(sim_dir):
             raise ValueError(f"Simulation does not exist: {simulation_id}")
 
@@ -1687,7 +1688,7 @@ class SimulationRunner:
         Returns:
             Operation result dict
         """
-        sim_dir = os.path.join(cls.RUN_STATE_DIR, simulation_id)
+        sim_dir = safe_join(cls.RUN_STATE_DIR, simulation_id)
         if not os.path.exists(sim_dir):
             raise ValueError(f"Simulation does not exist: {simulation_id}")
         
@@ -1798,7 +1799,7 @@ class SimulationRunner:
         Returns:
             Interview history record list
         """
-        sim_dir = os.path.join(cls.RUN_STATE_DIR, simulation_id)
+        sim_dir = safe_join(cls.RUN_STATE_DIR, simulation_id)
         
         results = []
         

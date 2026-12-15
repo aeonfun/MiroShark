@@ -13,6 +13,7 @@ from datetime import datetime
 from typing import Dict, Any, Optional, List
 
 from ..utils.logger import get_logger
+from ..utils.validation import safe_join
 
 logger = get_logger('miroshark.push_notification')
 
@@ -112,7 +113,7 @@ def save_subscription(simulation_id: str, subscription: Dict[str, Any]) -> None:
     does not create duplicate entries.
     """
     os.makedirs(SUBSCRIPTIONS_DIR, exist_ok=True)
-    path = os.path.join(SUBSCRIPTIONS_DIR, f'{simulation_id}.json')
+    path = safe_join(SUBSCRIPTIONS_DIR, f'{simulation_id}.json')
 
     lock_path = path + '.lock'
     with open(lock_path, 'w') as lock_f:
@@ -162,7 +163,7 @@ def send_push_notification(
         if not keys:
             return
 
-        path = os.path.join(SUBSCRIPTIONS_DIR, f'{simulation_id}.json')
+        path = safe_join(SUBSCRIPTIONS_DIR, f'{simulation_id}.json')
         if not os.path.exists(path):
             return
 

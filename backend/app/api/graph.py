@@ -91,12 +91,13 @@ def fetch_url():
         return jsonify({"success": True, "data": result})
 
     except ValueError as e:
-        return jsonify({"success": False, "error": str(e)}), 400
+        logger.info("Request rejected: %s", e)
+        return jsonify({"success": False, "error": "Invalid request"}), 400
     except Exception as e:
-        logger.error(f"URL fetch error: {e}")
+        logger.exception(f"URL fetch error: {e}")
         return jsonify({
             "success": False,
-            "error": _t(f"Failed to fetch URL: {str(e)}", f"抓取 URL 失败:{str(e)}", locale)
+            "error": "Internal server error"
         }), 500
 
 
@@ -273,10 +274,10 @@ def generate_ontology():
         })
         
     except Exception as e:
+        logger.exception("Request failed: %s", e)
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -558,10 +559,10 @@ def build_graph():
         })
         
     except Exception as e:
+        logger.exception("Request failed: %s", e)
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -612,10 +613,10 @@ def get_graph_data(graph_id: str):
         })
         
     except Exception as e:
+        logger.exception("Request failed: %s", e)
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 

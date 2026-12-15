@@ -58,6 +58,7 @@ from typing import Any, Iterable, List, Optional, Tuple
 from xml.etree import ElementTree as ET
 
 from ..utils.text import safe_str as _safe_str
+from ..utils.validation import safe_join
 
 
 # Sitemap protocol version 0.9 — the only version major search engines
@@ -258,7 +259,7 @@ def build_sitemap(
         if written >= cap:
             break
 
-        sim_dir = os.path.join(sim_data_dir or "", sim_id) if sim_data_dir else ""
+        sim_dir = safe_join(sim_data_dir or "", sim_id) if sim_data_dir else ""
         lastmod = _last_modified_for(state, sim_dir)
         running = _is_running(state)
         changefreq = RUNNING_CHANGEFREQ if running else COMPLETED_CHANGEFREQ

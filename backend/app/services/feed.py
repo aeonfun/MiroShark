@@ -34,6 +34,7 @@ from typing import Any, Callable, Iterable, Optional
 from xml.etree import ElementTree as ET
 
 from . import gallery_filters
+from ..utils.validation import safe_join
 
 
 # Atom requires a stable feed id even when the underlying paths change —
@@ -698,7 +699,6 @@ def select_public_cards(
     without booting Flask: the route layer plugs in the real
     ``_build_gallery_card_payload`` and ``_read_outcome_file``.
     """
-    import os
 
     sort_key = gallery_filters.normalise_sort(sort)
 
@@ -713,7 +713,7 @@ def select_public_cards(
 
     cards: list[dict] = []
     for state in public_sims:
-        sim_dir = os.path.join(sim_data_dir, state.simulation_id)
+        sim_dir = safe_join(sim_data_dir, state.simulation_id)
         try:
             cards.append(card_builder(state, sim_dir))
         except Exception:
@@ -723,7 +723,7 @@ def select_public_cards(
     if sort_key == "trending" and surface_stats_reader is not None:
         for card in cards:
             sim_id = card.get("simulation_id") or card.get("id") or ""
-            sim_dir = os.path.join(sim_data_dir, sim_id)
+            sim_dir = safe_join(sim_data_dir, sim_id)
             try:
                 card[gallery_filters.TRENDING_FIELD] = int(
                     surface_stats_reader(sim_dir) or 0
@@ -787,14 +787,13 @@ def _has_outcome_record(
     verified gate matches the pre-filter behaviour even when the card
     builder skipped reading ``outcome.json``.
     """
-    import os
 
     if isinstance(card.get("outcome"), dict) and card["outcome"].get("label"):
         return True
     sim_id = card.get("simulation_id") or card.get("id") or ""
     if not sim_id:
         return False
-    sim_dir = os.path.join(sim_data_dir, sim_id)
+    sim_dir = safe_join(sim_data_dir, sim_id)
     try:
         return outcome_reader(sim_dir) is not None
     except Exception:

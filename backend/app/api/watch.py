@@ -31,6 +31,7 @@ from ..services import watch_renderer
 from ..services import surface_stats
 from ..utils.i18n import get_locale, t as _t
 from ..utils.validation import validate_simulation_id
+from ..utils.validation import safe_join
 
 
 watch_bp = Blueprint('watch', __name__)
@@ -119,7 +120,7 @@ def _load_belief_bootstrap(simulation_id: str) -> dict | None:
     import os
     from ..config import Config
 
-    sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+    sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
     trajectory_path = os.path.join(sim_dir, "trajectory.json")
     if not os.path.exists(trajectory_path):
         return None
@@ -189,7 +190,7 @@ def _load_quality_health(simulation_id: str) -> str | None:
     import os
     from ..config import Config
 
-    quality_path = os.path.join(
+    quality_path = safe_join(
         Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id, "quality.json",
     )
     if not os.path.exists(quality_path):
@@ -264,10 +265,9 @@ def watch_landing(simulation_id: str):
     # private / missing sims should never write to a non-existent
     # ``sim_dir``.
     if summary is not None and summary.get("is_public"):
-        import os
         from ..config import Config
         surface_stats.increment_surface_stat(
-            os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id),
+            safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id),
             "watch_page",
         )
     return response

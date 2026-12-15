@@ -31,7 +31,6 @@ the cast preview.
 from __future__ import annotations
 
 import html
-import os
 from urllib.parse import quote, urlparse
 from flask import Blueprint, Response, request
 
@@ -40,6 +39,7 @@ from ..services.simulation_manager import SimulationManager
 from ..utils.base_url import resolve_public_base_url as _resolve_oembed_base_url
 from ..utils.i18n import get_locale, t as _t
 from ..utils.validation import validate_simulation_id
+from ..utils.validation import safe_join
 
 
 share_bp = Blueprint('share', __name__)
@@ -246,7 +246,7 @@ def share_landing(simulation_id: str):
     if is_public:
         try:
             from ..services import frame_metadata as frame_metadata_service
-            sim_dir = os.path.join(
+            sim_dir = safe_join(
                 Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id
             )
             frame_meta = frame_metadata_service.build_frame_metadata(
@@ -415,7 +415,7 @@ def oembed_provider():
 
     payload = oembed_service.build_oembed_payload(scenario, sim_id, base)
 
-    sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, sim_id)
+    sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, sim_id)
     surface_stats.increment_surface_stat(sim_dir, "oembed")
 
     if fmt == "xml":
@@ -591,7 +591,7 @@ def private_preview_landing(token: str):
 
     expires_at_iso = ""
     try:
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, sim_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, sim_id)
         tokens = share_link_service.list_tokens(sim_id=sim_id, sim_dir=sim_dir)
         for entry in tokens:
             if entry.get("token") == token:

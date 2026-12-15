@@ -26,6 +26,7 @@ from ..services.simulation_runner import SimulationRunner, RunnerStatus
 from ..services import gallery_filters
 from ..utils.logger import get_logger
 from ..models.project import ProjectManager
+from ..utils.validation import safe_join
 
 logger = get_logger('miroshark.api.simulation')
 
@@ -39,7 +40,8 @@ def _validate_url_simulation_id():
         try:
             validate_simulation_id(sim_id)
         except ValueError as exc:
-            return jsonify({"success": False, "error": str(exc)}), 400
+            logger.info("Request rejected: %s", exc)
+            return jsonify({"success": False, "error": "Invalid request"}), 400
 
 
 # ============== Admin Auth (mutation endpoints) ==============
@@ -168,7 +170,8 @@ def _get_simulation_id_or_400(
     try:
         validate_simulation_id(simulation_id)
     except ValueError as exc:
-        return None, (jsonify({"success": False, "error": str(exc)}), 400)
+        logger.info("Request rejected: %s", exc)
+        return None, (jsonify({"success": False, "error": "Internal server error"}), 400)
     return simulation_id, None
 
 
@@ -222,7 +225,7 @@ def _ensure_env_alive(simulation_id: str) -> bool:
         logger.warning(f"Environment auto-restart timed out for {simulation_id}")
         return False
     except Exception as e:
-        logger.error(f"Failed to auto-restart environment: {e}")
+        logger.exception(f"Failed to auto-restart environment: {e}")
         return False
 
 
@@ -530,7 +533,7 @@ def suggest_scenarios():
         try:
             llm = create_llm_client(timeout=40.0)
         except Exception as exc:
-            logger.warning(f"suggest-scenarios: LLM client unavailable: {exc}")
+            logger.exception(f"suggest-scenarios: LLM client unavailable: {exc}")
             return jsonify({
                 "success": True,
                 "data": {"suggestions": [], "cached": False, "reason": "llm_unavailable"}
@@ -567,7 +570,7 @@ def suggest_scenarios():
             )
         except Exception as exc:
             # Don't 500 — scenario auto-suggest is best-effort; the form still works.
-            logger.warning(f"suggest-scenarios: LLM call failed: {exc}")
+            logger.exception(f"suggest-scenarios: LLM call failed: {exc}")
             return jsonify({
                 "success": True,
                 "data": {"suggestions": [], "cached": False, "reason": "llm_error"}
@@ -588,7 +591,7 @@ def suggest_scenarios():
     except Exception as e:
         # Log internals server-side; surface only a generic error to the client
         # since this endpoint is unauthenticated.
-        logger.error(
+        logger.exception(
             f"Failed to suggest scenarios: {e}\n{traceback.format_exc()}"
         )
         return jsonify({
@@ -763,7 +766,7 @@ def ask_mode():
         try:
             llm = create_smart_llm_client(timeout=60.0)
         except Exception as exc:
-            logger.warning(f"ask: smart LLM unavailable: {exc}")
+            logger.exception(f"ask: smart LLM unavailable: {exc}")
             return jsonify({"success": False, "error": "llm_unavailable"}), 503
 
         messages = [
@@ -781,7 +784,7 @@ def ask_mode():
         try:
             parsed = llm.chat_json(messages, temperature=0.4, max_tokens=3500)
         except Exception as exc:
-            logger.warning(f"ask: LLM call failed: {exc}")
+            logger.exception(f"ask: LLM call failed: {exc}")
             return jsonify({"success": False, "error": "llm_error"}), 502
 
         cleaned = _ask_clean_result(parsed, question)
@@ -793,7 +796,7 @@ def ask_mode():
         return jsonify({"success": True, "data": {**cleaned, "cached": False}})
 
     except Exception as e:
-        logger.error(f"ask mode failed: {e}\n{traceback.format_exc()}")
+        logger.exception(f"ask mode failed: {e}\n{traceback.format_exc()}")
         return jsonify({"success": False, "error": "ask_failed"}), 500
 
 
@@ -1253,7 +1256,7 @@ def trending_topics():
         })
 
     except Exception as exc:
-        logger.error(
+        logger.exception(
             f"Failed to fetch trending topics: {exc}\n{traceback.format_exc()}"
         )
         # Never 5xx — the panel is non-essential and should silently disappear.
@@ -1304,11 +1307,10 @@ def get_graph_entities(graph_id: str):
         })
         
     except Exception as e:
-        logger.error(f"Failed to fetch graph entities: {str(e)}")
+        logger.exception(f"Failed to fetch graph entities: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -1335,11 +1337,10 @@ def get_entity_detail(graph_id: str, entity_uuid: str):
         })
         
     except Exception as e:
-        logger.error(f"Failed to get entity details: {str(e)}")
+        logger.exception(f"Failed to get entity details: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -1369,11 +1370,10 @@ def get_entities_by_type(graph_id: str, entity_type: str):
         })
         
     except Exception as e:
-        logger.error(f"Failed to get entities: {str(e)}")
+        logger.exception(f"Failed to get entities: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -1469,11 +1469,10 @@ def create_simulation():
         })
         
     except Exception as e:
-        logger.error(f"Failed to create simulation: {str(e)}")
+        logger.exception(f"Failed to create simulation: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -1550,13 +1549,13 @@ def branch_counterfactual_simulation():
         return jsonify({"success": True, "data": state.to_dict()})
 
     except ValueError as e:
-        return jsonify({"success": False, "error": str(e)}), 404
+        logger.info("Request rejected: %s", e)
+        return jsonify({"success": False, "error": "Not found"}), 404
     except Exception as e:
-        logger.error(f"Failed to branch counterfactual: {e}")
+        logger.exception(f"Failed to branch counterfactual: {e}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc(),
+            "error": "Internal server error",
         }), 500
 
 
@@ -1611,17 +1610,17 @@ def fork_simulation():
         })
 
     except ValueError as e:
+        logger.info("Request rejected: %s", e)
         return jsonify({
             "success": False,
-            "error": str(e)
+            "error": "Not found"
         }), 404
 
     except Exception as e:
-        logger.error(f"Failed to fork simulation: {str(e)}")
+        logger.exception(f"Failed to fork simulation: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -1644,7 +1643,7 @@ def _check_simulation_prepared(simulation_id: str) -> tuple:
     import os
     from ..config import Config
     
-    simulation_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+    simulation_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
     
     # Check if directory exists
     if not os.path.exists(simulation_dir):
@@ -1718,7 +1717,7 @@ def _check_simulation_prepared(simulation_id: str) -> tuple:
                     logger.info(f"Auto-updated simulation status: {simulation_id} preparing -> ready")
                     status = "ready"
                 except Exception as e:
-                    logger.warning(f"Failed to auto-update status: {e}")
+                    logger.exception(f"Failed to auto-update status: {e}")
             
             logger.info(f"Simulation {simulation_id} check result: preparation complete (status={status}, config_generated={config_generated})")
             return True, {
@@ -1740,7 +1739,8 @@ def _check_simulation_prepared(simulation_id: str) -> tuple:
             }
             
     except Exception as e:
-        return False, {"reason": f"Failed to read state file: {str(e)}"}
+        logger.exception("Request failed: %s", e)
+        return False, {"reason": "Internal server error"}
 
 
 @simulation_bp.route('/prepare', methods=['POST'])
@@ -1876,7 +1876,7 @@ def prepare_simulation():
             state.entity_types = list(filtered_preview.entity_types)
             logger.info(f"Expected entity count: {filtered_preview.filtered_count}, types: {filtered_preview.entity_types}")
         except Exception as e:
-            logger.warning(f"Failed to synchronously get entity count (will retry in background task): {e}")
+            logger.exception(f"Failed to synchronously get entity count (will retry in background task): {e}")
             # Failure does not affect subsequent flow, background task will re-fetch
         
         # Create async task
@@ -1993,7 +1993,7 @@ def prepare_simulation():
                 )
                 
             except Exception as e:
-                logger.error(f"Failed to prepare simulation: {str(e)}")
+                logger.exception(f"Failed to prepare simulation: {str(e)}")
                 task_manager.fail_task(task_id, str(e))
                 
                 # Update simulation status to failed
@@ -2021,17 +2021,17 @@ def prepare_simulation():
         })
         
     except ValueError as e:
+        logger.info("Request rejected: %s", e)
         return jsonify({
             "success": False,
-            "error": str(e)
+            "error": "Not found"
         }), 404
         
     except Exception as e:
-        logger.error(f"Failed to start preparation task: {str(e)}")
+        logger.exception(f"Failed to start preparation task: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -2075,7 +2075,8 @@ def get_prepare_status():
             try:
                 validate_simulation_id(simulation_id)
             except ValueError as exc:
-                return jsonify({"success": False, "error": str(exc)}), 400
+                logger.info("Request rejected: %s", exc)
+                return jsonify({"success": False, "error": "Invalid request"}), 400
 
         # If simulation_id is provided, first check if preparation is complete
         if simulation_id:
@@ -2151,10 +2152,10 @@ def get_prepare_status():
         })
         
     except Exception as e:
-        logger.error(f"Failed to query task status: {str(e)}")
+        logger.exception(f"Failed to query task status: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e)
+            "error": "Internal server error"
         }), 500
 
 
@@ -2184,11 +2185,10 @@ def get_simulation(simulation_id: str):
         })
         
     except Exception as e:
-        logger.error(f"Failed to get simulation status: {str(e)}")
+        logger.exception(f"Failed to get simulation status: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -2213,11 +2213,10 @@ def list_simulations():
         })
         
     except Exception as e:
-        logger.error(f"Failed to list simulations: {str(e)}")
+        logger.exception(f"Failed to list simulations: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -2275,7 +2274,7 @@ def _get_report_id_for_simulation(simulation_id: str) -> str | None:
         return matching_reports[0].get("report_id")
         
     except Exception as e:
-        logger.warning(f"Failed to find report for simulation {simulation_id}: {e}")
+        logger.exception(f"Failed to find report for simulation {simulation_id}: {e}")
         return None
 
 
@@ -2380,7 +2379,7 @@ def get_simulation_history():
             sim_dict["created_date"] = (sim_dict.get("created_at") or "")[:10]
 
             # Include resolution data if it exists
-            resolution_path = os.path.join(
+            resolution_path = safe_join(
                 Config.WONDERWALL_SIMULATION_DATA_DIR, sim.simulation_id, "resolution.json"
             )
             if os.path.exists(resolution_path):
@@ -2393,7 +2392,7 @@ def get_simulation_history():
                 sim_dict["resolution"] = None
 
             # Include quality diagnostics if cached
-            quality_path = os.path.join(
+            quality_path = safe_join(
                 Config.WONDERWALL_SIMULATION_DATA_DIR, sim.simulation_id, "quality.json"
             )
             if os.path.exists(quality_path):
@@ -2414,11 +2413,10 @@ def get_simulation_history():
         })
         
     except Exception as e:
-        logger.error(f"Failed to get simulation history: {str(e)}")
+        logger.exception(f"Failed to get simulation history: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -2446,17 +2444,17 @@ def get_simulation_profiles(simulation_id: str):
         })
         
     except ValueError as e:
+        logger.info("Request rejected: %s", e)
         return jsonify({
             "success": False,
-            "error": str(e)
+            "error": "Not found"
         }), 404
         
     except Exception as e:
-        logger.error(f"Failed to get profiles: {str(e)}")
+        logger.exception(f"Failed to get profiles: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -2497,7 +2495,7 @@ def get_simulation_profiles_realtime(simulation_id: str):
         platform = request.args.get('platform', 'reddit')
 
         # Get simulation directory
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
 
         if not os.path.exists(sim_dir):
             return jsonify({
@@ -2563,11 +2561,10 @@ def get_simulation_profiles_realtime(simulation_id: str):
         })
         
     except Exception as e:
-        logger.error(f"Failed to get profiles in real-time: {str(e)}")
+        logger.exception(f"Failed to get profiles in real-time: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -2601,7 +2598,7 @@ def get_simulation_config_realtime(simulation_id: str):
     locale = get_locale(request)
     try:
         # Get simulation directory
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
 
         if not os.path.exists(sim_dir):
             return jsonify({
@@ -2692,11 +2689,10 @@ def get_simulation_config_realtime(simulation_id: str):
         })
         
     except Exception as e:
-        logger.error(f"Failed to get config in real-time: {str(e)}")
+        logger.exception(f"Failed to get config in real-time: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -2728,7 +2724,7 @@ def retry_simulation_config(simulation_id: str):
             )}), 404
 
         # Profiles must exist before we can retry config generation
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         profiles_exist = (
             os.path.exists(os.path.join(sim_dir, "reddit_profiles.json")) or
             os.path.exists(os.path.join(sim_dir, "twitter_profiles.csv"))
@@ -2824,7 +2820,7 @@ def retry_simulation_config(simulation_id: str):
                 logger.info(f"Config retry complete for {simulation_id}")
 
             except Exception as e:
-                logger.error(f"Config retry failed for {simulation_id}: {e}")
+                logger.exception(f"Config retry failed for {simulation_id}: {e}")
                 task_manager.fail_task(task_id, str(e))
                 failed_state = manager.get_simulation(simulation_id)
                 if failed_state:
@@ -2846,8 +2842,8 @@ def retry_simulation_config(simulation_id: str):
         })
 
     except Exception as e:
-        logger.error(f"Failed to start config retry: {e}")
-        return jsonify({"success": False, "error": str(e)}), 500
+        logger.exception(f"Failed to start config retry: {e}")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 
 @simulation_bp.route('/<simulation_id>/config', methods=['GET'])
@@ -2883,11 +2879,10 @@ def get_simulation_config(simulation_id: str):
         })
         
     except Exception as e:
-        logger.error(f"Failed to get configuration: {str(e)}")
+        logger.exception(f"Failed to get configuration: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -2929,8 +2924,8 @@ def download_project_file(project_id: str, saved_filename: str):
         return send_file(file_path, as_attachment=True, download_name=download_name)
 
     except Exception as e:
-        logger.error(f"Failed to download project file: {str(e)}")
-        return jsonify({"success": False, "error": str(e)}), 500
+        logger.exception(f"Failed to download project file: {str(e)}")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 
 @simulation_bp.route('/<simulation_id>/config/download', methods=['GET'])
@@ -2959,11 +2954,10 @@ def download_simulation_config(simulation_id: str):
         )
         
     except Exception as e:
-        logger.error(f"Failed to download configuration: {str(e)}")
+        logger.exception(f"Failed to download configuration: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -3001,7 +2995,7 @@ def download_simulation_script(script_name: str):
                 )
             }), 400
 
-        script_path = os.path.join(scripts_dir, script_name)
+        script_path = safe_join(scripts_dir, script_name)
 
         if not os.path.exists(script_path):
             return jsonify({
@@ -3020,11 +3014,10 @@ def download_simulation_script(script_name: str):
         )
         
     except Exception as e:
-        logger.error(f"Failed to download script: {str(e)}")
+        logger.exception(f"Failed to download script: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -3111,11 +3104,10 @@ def generate_profiles():
         })
         
     except Exception as e:
-        logger.error(f"Failed to generate profile: {str(e)}")
+        logger.exception(f"Failed to generate profile: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -3260,7 +3252,7 @@ def start_simulation():
                             try:
                                 SimulationRunner.stop_simulation(simulation_id)
                             except Exception as e:
-                                logger.warning(f"Warning while stopping simulation: {str(e)}")
+                                logger.exception(f"Warning while stopping simulation: {str(e)}")
                         else:
                             return jsonify({
                                 "success": False,
@@ -3355,17 +3347,17 @@ def start_simulation():
         })
         
     except ValueError as e:
+        logger.info("Request rejected: %s", e)
         return jsonify({
             "success": False,
-            "error": str(e)
+            "error": "Invalid request"
         }), 400
         
     except Exception as e:
-        logger.error(f"Failed to start simulation: {str(e)}")
+        logger.exception(f"Failed to start simulation: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -3412,17 +3404,17 @@ def stop_simulation():
         })
         
     except ValueError as e:
+        logger.info("Request rejected: %s", e)
         return jsonify({
             "success": False,
-            "error": str(e)
+            "error": "Invalid request"
         }), 400
         
     except Exception as e:
-        logger.error(f"Failed to stop simulation: {str(e)}")
+        logger.exception(f"Failed to stop simulation: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -3478,11 +3470,10 @@ def get_run_status(simulation_id: str):
         })
         
     except Exception as e:
-        logger.error(f"Failed to get running status: {str(e)}")
+        logger.exception(f"Failed to get running status: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -3579,11 +3570,10 @@ def get_run_status_detail(simulation_id: str):
         })
         
     except Exception as e:
-        logger.error(f"Failed to get detailed status: {str(e)}")
+        logger.exception(f"Failed to get detailed status: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -3633,11 +3623,10 @@ def get_simulation_actions(simulation_id: str):
         })
         
     except Exception as e:
-        logger.error(f"Failed to get action history: {str(e)}")
+        logger.exception(f"Failed to get action history: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -3673,11 +3662,10 @@ def get_simulation_timeline(simulation_id: str):
         })
         
     except Exception as e:
-        logger.error(f"Failed to get timeline: {str(e)}")
+        logger.exception(f"Failed to get timeline: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -3700,11 +3688,10 @@ def get_agent_stats(simulation_id: str):
         })
         
     except Exception as e:
-        logger.error(f"Failed to get agent statistics: {str(e)}")
+        logger.exception(f"Failed to get agent statistics: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -3724,7 +3711,7 @@ def _compute_influence_ranked(simulation_id, top_n=None):
     Returns a list of ranked agent dicts (1-based rank), optionally truncated to top_n.
     Returns an empty list if the simulation directory does not exist.
     """
-    sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+    sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
     if not os.path.exists(sim_dir):
         return []
 
@@ -3827,7 +3814,7 @@ def get_influence_leaderboard(simulation_id: str):
     """
     locale = get_locale(request)
     try:
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         if not os.path.exists(sim_dir):
             return jsonify({"success": False, "error": _t(
                 f"Simulation not found: {simulation_id}",
@@ -3846,11 +3833,10 @@ def get_influence_leaderboard(simulation_id: str):
         })
 
     except Exception as e:
-        logger.error(f"Failed to compute influence leaderboard: {str(e)}")
+        logger.exception(f"Failed to compute influence leaderboard: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -3865,7 +3851,7 @@ def get_belief_drift(simulation_id: str):
     """
     locale = get_locale(request)
     try:
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         if not os.path.exists(sim_dir):
             return jsonify({"success": False, "error": _t(
                 f"Simulation not found: {simulation_id}",
@@ -3980,11 +3966,10 @@ def get_belief_drift(simulation_id: str):
         })
 
     except Exception as e:
-        logger.error(f"Failed to compute belief drift: {str(e)}")
+        logger.exception(f"Failed to compute belief drift: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -4073,7 +4058,7 @@ def get_counterfactual_drift(simulation_id: str):
     """
     locale = get_locale(request)
     try:
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         if not os.path.exists(sim_dir):
             return jsonify({"success": False, "error": _t(
                 f"Simulation not found: {simulation_id}",
@@ -4230,11 +4215,10 @@ def get_counterfactual_drift(simulation_id: str):
         })
 
     except Exception as e:
-        logger.error(f"Failed to compute counterfactual drift: {str(e)}")
+        logger.exception(f"Failed to compute counterfactual drift: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -4252,7 +4236,7 @@ def get_simulation_quality(simulation_id: str):
     """
     locale = get_locale(request)
     try:
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         if not os.path.exists(sim_dir):
             return jsonify({"success": False, "error": _t(
                 f"Simulation not found: {simulation_id}",
@@ -4279,11 +4263,10 @@ def get_simulation_quality(simulation_id: str):
         return jsonify({"success": True, "data": quality})
 
     except Exception as e:
-        logger.error(f"Failed to compute quality diagnostics: {str(e)}")
+        logger.exception(f"Failed to compute quality diagnostics: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -4495,7 +4478,7 @@ def get_simulation_frame(simulation_id: str, round_num: int):
         # Market prices snapshot at this round
         market_prices: list = []
         if include_market:
-            sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+            sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
             db_path = os.path.join(sim_dir, 'polymarket', 'polymarket.db')
             if os.path.exists(db_path):
                 try:
@@ -4518,12 +4501,12 @@ def get_simulation_frame(simulation_id: str, round_num: int):
                             market_prices.append({"market_id": mid, "price_yes": py, "as_of_round": rn})
                     con.close()
                 except Exception as exc:
-                    logger.warning(f"frame: market price read failed for {simulation_id}: {exc}")
+                    logger.exception(f"frame: market price read failed for {simulation_id}: {exc}")
 
         # Belief snapshot at this round (or closest prior snapshot)
         belief_snapshot = None
         if include_belief:
-            traj_path = os.path.join(
+            traj_path = safe_join(
                 Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id, "trajectory.json"
             )
             if os.path.exists(traj_path):
@@ -4554,7 +4537,7 @@ def get_simulation_frame(simulation_id: str, round_num: int):
                             "agents_with_positions": len(positions),
                         }
                 except Exception as exc:
-                    logger.warning(f"frame: belief read failed for {simulation_id}: {exc}")
+                    logger.exception(f"frame: belief read failed for {simulation_id}: {exc}")
 
         return jsonify({
             "success": True,
@@ -4569,10 +4552,11 @@ def get_simulation_frame(simulation_id: str, round_num: int):
             },
         })
     except ValueError as exc:
-        return jsonify({"success": False, "error": str(exc)}), 400
+        logger.info("Request rejected: %s", exc)
+        return jsonify({"success": False, "error": "Invalid request"}), 400
     except Exception as e:
-        logger.error(f"frame: failed for {simulation_id} round {round_num}: {e}\n{traceback.format_exc()}")
-        return jsonify({"success": False, "error": str(e)}), 500
+        logger.exception(f"frame: failed for {simulation_id} round {round_num}: {e}\n{traceback.format_exc()}")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 
 # ============== Polymarket Live Chart ==============
@@ -4582,7 +4566,7 @@ def _polymarket_db_path(simulation_id: str) -> str:
     """Resolve the on-disk Polymarket DB. Handles both the current layout
     (``<sim_dir>/polymarket_simulation.db``) and the older nested layout
     (``<sim_dir>/polymarket/polymarket.db``)."""
-    sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+    sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
     candidates = [
         os.path.join(sim_dir, 'polymarket_simulation.db'),
         os.path.join(sim_dir, 'polymarket', 'polymarket.db'),
@@ -4637,10 +4621,11 @@ def polymarket_markets(simulation_id: str):
             })
         return jsonify({"success": True, "data": {"markets": markets}})
     except ValueError as exc:
-        return jsonify({"success": False, "error": str(exc)}), 400
+        logger.info("Request rejected: %s", exc)
+        return jsonify({"success": False, "error": "Invalid request"}), 400
     except Exception as e:
-        logger.error(f"polymarket_markets: {simulation_id}: {e}")
-        return jsonify({"success": False, "error": str(e)}), 500
+        logger.exception(f"polymarket_markets: {simulation_id}: {e}")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 
 @simulation_bp.route('/<simulation_id>/polymarket/market/<int:market_id>/prices', methods=['GET'])
@@ -4733,10 +4718,11 @@ def polymarket_market_prices(simulation_id: str, market_id: int):
             },
         })
     except ValueError as exc:
-        return jsonify({"success": False, "error": str(exc)}), 400
+        logger.info("Request rejected: %s", exc)
+        return jsonify({"success": False, "error": "Invalid request"}), 400
     except Exception as e:
-        logger.error(f"polymarket_market_prices: {simulation_id}/{market_id}: {e}")
-        return jsonify({"success": False, "error": str(e)}), 500
+        logger.exception(f"polymarket_market_prices: {simulation_id}/{market_id}: {e}")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 
 # ============== Embed Widget ==============
@@ -4769,8 +4755,8 @@ def publish_simulation(simulation_id: str):
 
         return jsonify({"success": True, "data": {"simulation_id": simulation_id, "is_public": state.is_public}})
     except Exception as e:
-        logger.error(f"Failed to publish simulation: {str(e)}")
-        return jsonify({"success": False, "error": str(e)}), 500
+        logger.exception(f"Failed to publish simulation: {str(e)}")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 
 # ============== Private Share Links ==============
@@ -4825,7 +4811,7 @@ def create_share_link(simulation_id: str):
         payload = request.get_json(silent=True) or {}
         expires_in_days = payload.get("expires_in_days")
 
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         # ``generate_token`` writes the record file under ``<sim_dir>/share-tokens/``.
         # The directory may not exist yet for a freshly-created sim that
         # hasn't been prepared — the service's atomic-write helper
@@ -4843,8 +4829,8 @@ def create_share_link(simulation_id: str):
 
         return jsonify({"success": True, "data": record}), 201
     except Exception as e:
-        logger.error(f"Failed to mint share link for {simulation_id}: {str(e)}")
-        return jsonify({"success": False, "error": str(e)}), 500
+        logger.exception(f"Failed to mint share link for {simulation_id}: {str(e)}")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 
 @simulation_bp.route('/<simulation_id>/share-links', methods=['GET'])
@@ -4870,7 +4856,7 @@ def list_share_links(simulation_id: str):
                 locale,
             )}), 404
 
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         tokens = share_link_service.list_tokens(sim_id=simulation_id, sim_dir=sim_dir)
 
         base = _resolve_request_base_url()
@@ -4887,8 +4873,8 @@ def list_share_links(simulation_id: str):
             },
         })
     except Exception as e:
-        logger.error(f"Failed to list share links for {simulation_id}: {str(e)}")
-        return jsonify({"success": False, "error": str(e)}), 500
+        logger.exception(f"Failed to list share links for {simulation_id}: {str(e)}")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 
 @simulation_bp.route('/<simulation_id>/share-link/<token>', methods=['DELETE'])
@@ -4914,14 +4900,14 @@ def revoke_share_link(simulation_id: str, token: str):
                 locale,
             )}), 404
 
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         share_link_service.revoke_token(
             sim_id=simulation_id, sim_dir=sim_dir, token=token
         )
         return ("", 204)
     except Exception as e:
-        logger.error(f"Failed to revoke share link for {simulation_id}/{token}: {str(e)}")
-        return jsonify({"success": False, "error": str(e)}), 500
+        logger.exception(f"Failed to revoke share link for {simulation_id}/{token}: {str(e)}")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 
 def _resolve_request_base_url() -> str:
@@ -4955,7 +4941,7 @@ def _build_embed_summary_payload(simulation_id: str) -> dict:
     if not state:
         raise LookupError(f"Simulation not found: {simulation_id}")
 
-    sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+    sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
 
     config = manager.get_simulation_config(simulation_id)
     scenario = ""
@@ -5035,7 +5021,7 @@ def _build_embed_summary_payload(simulation_id: str) -> dict:
                     "consensus_stance": consensus_stance,
                 }
         except Exception as exc:
-            logger.warning(f"Embed summary: failed to parse trajectory for {simulation_id}: {exc}")
+            logger.exception(f"Embed summary: failed to parse trajectory for {simulation_id}: {exc}")
 
     quality = None
     quality_path = os.path.join(sim_dir, "quality.json") if os.path.exists(sim_dir) else None
@@ -5088,7 +5074,8 @@ def _load_public_summary(simulation_id: str, locale: str):
     try:
         summary = _build_embed_summary_payload(simulation_id)
     except LookupError as exc:
-        return None, (jsonify({"success": False, "error": str(exc)}), 404)
+        logger.info("Request rejected: %s", exc)
+        return None, (jsonify({"success": False, "error": "Internal server error"}), 404)
 
     if not summary.get("is_public"):
         return None, (jsonify({
@@ -5121,7 +5108,8 @@ def get_embed_summary(simulation_id: str):
         try:
             summary = _build_embed_summary_payload(simulation_id)
         except LookupError as exc:
-            return jsonify({"success": False, "error": str(exc)}), 404
+            logger.info("Request rejected: %s", exc)
+            return jsonify({"success": False, "error": "Not found"}), 404
 
         if not summary.get("is_public"):
             return jsonify({
@@ -5139,11 +5127,10 @@ def get_embed_summary(simulation_id: str):
         return response
 
     except Exception as e:
-        logger.error(f"Failed to build embed summary: {str(e)}")
+        logger.exception(f"Failed to build embed summary: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -5166,7 +5153,7 @@ def get_share_card(simulation_id: str):
         if error:
             return error
 
-        cache_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id, "share-cards")
+        cache_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id, "share-cards")
         os.makedirs(cache_dir, exist_ok=True)
         key = share_card_renderer.summary_cache_key(summary)
         cache_path = os.path.join(cache_dir, f"{key}.png")
@@ -5189,16 +5176,16 @@ def get_share_card(simulation_id: str):
             f'inline; filename="miroshark-{simulation_id[:12]}.png"'
         )
         surface_stats.increment_surface_stat(
-            os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id),
+            safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id),
             "share_card",
         )
         return response
 
     except Exception as e:
-        logger.error(f"share-card: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
+        logger.exception(f"share-card: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
         return jsonify({
             "success": False,
-            "error": str(e),
+            "error": "Internal server error",
         }), 500
 
 
@@ -5225,7 +5212,7 @@ def get_replay_gif(simulation_id: str):
         if error:
             return error
 
-        cache_dir = os.path.join(
+        cache_dir = safe_join(
             Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id, "replay-gifs"
         )
         os.makedirs(cache_dir, exist_ok=True)
@@ -5249,16 +5236,16 @@ def get_replay_gif(simulation_id: str):
             f'inline; filename="miroshark-{simulation_id[:12]}-replay.gif"'
         )
         surface_stats.increment_surface_stat(
-            os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id),
+            safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id),
             "replay_gif",
         )
         return response
 
     except Exception as e:
-        logger.error(f"replay-gif: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
+        logger.exception(f"replay-gif: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
         return jsonify({
             "success": False,
-            "error": str(e),
+            "error": "Internal server error",
         }), 500
 
 
@@ -5281,7 +5268,7 @@ def _serve_transcript(simulation_id: str, fmt: str):
         if error:
             return error
 
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         data = transcript_renderer.build_transcript_data(summary, sim_dir)
 
         if fmt == "json":
@@ -5310,10 +5297,10 @@ def _serve_transcript(simulation_id: str, fmt: str):
         return response
 
     except Exception as e:
-        logger.error(f"transcript: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
+        logger.exception(f"transcript: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
         return jsonify({
             "success": False,
-            "error": str(e),
+            "error": "Internal server error",
         }), 500
 
 
@@ -5365,7 +5352,7 @@ def _serve_trajectory(simulation_id: str, fmt: str):
         if error:
             return error
 
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         rows = trajectory_export.build_rows(sim_dir)
 
         if fmt == "jsonl":
@@ -5396,10 +5383,10 @@ def _serve_trajectory(simulation_id: str, fmt: str):
         return response
 
     except Exception as e:
-        logger.error(f"trajectory: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
+        logger.exception(f"trajectory: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
         return jsonify({
             "success": False,
-            "error": str(e),
+            "error": "Internal server error",
         }), 500
 
 
@@ -5463,7 +5450,7 @@ def get_chart_svg(simulation_id: str):
         if error:
             return error
 
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         scenario = summary.get("scenario") or ""
         payload = chart_renderer.render_chart_svg_bytes(sim_dir, scenario)
         if payload is None:
@@ -5492,10 +5479,10 @@ def get_chart_svg(simulation_id: str):
         return response
 
     except Exception as e:
-        logger.error(f"chart.svg: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
+        logger.exception(f"chart.svg: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
         return jsonify({
             "success": False,
-            "error": str(e),
+            "error": "Internal server error",
         }), 500
 
 
@@ -5536,7 +5523,7 @@ def get_frame_metadata(simulation_id: str):
         if error:
             return error
 
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         base_url = _resolve_share_base_url()
         payload = frame_metadata_service.build_frame_metadata(
             sim_id=simulation_id,
@@ -5554,12 +5541,12 @@ def get_frame_metadata(simulation_id: str):
         return response
 
     except Exception as e:
-        logger.error(
+        logger.exception(
             f"frame-metadata: failed for {simulation_id}: {e}\n{traceback.format_exc()}"
         )
         return jsonify({
             "success": False,
-            "error": str(e),
+            "error": "Internal server error",
         }), 500
 
 
@@ -5625,15 +5612,15 @@ def get_signal_json(simulation_id: str):
         response.headers["Content-Disposition"] = (
             f'inline; filename="miroshark-{simulation_id[:12]}-signal.json"'
         )
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         surface_stats.increment_surface_stat(sim_dir, "signal_json")
         return response
 
     except Exception as e:
-        logger.error(f"signal.json: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
+        logger.exception(f"signal.json: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
         return jsonify({
             "success": False,
-            "error": str(e),
+            "error": "Internal server error",
         }), 500
 
 
@@ -5724,17 +5711,17 @@ def get_signed_result_json(simulation_id: str):
         response.headers["Content-Disposition"] = (
             f'inline; filename="miroshark-{simulation_id[:12]}-signed-result.json"'
         )
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         surface_stats.increment_surface_stat(sim_dir, "signed_result")
         return response
 
     except Exception as e:
-        logger.error(
+        logger.exception(
             f"signed-result.json: failed for {simulation_id}: {e}\n{traceback.format_exc()}"
         )
         return jsonify({
             "success": False,
-            "error": str(e),
+            "error": "Internal server error",
         }), 500
 
 
@@ -5772,7 +5759,7 @@ def get_peak_round(simulation_id: str):
         if error:
             return error
 
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         rounds = peak_round_service.load_trajectory_rounds(sim_dir)
         peaks = peak_round_service.compute_peak_rounds(rounds)
         if peaks is None:
@@ -5805,10 +5792,10 @@ def get_peak_round(simulation_id: str):
         return response
 
     except Exception as e:
-        logger.error(f"peak-round: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
+        logger.exception(f"peak-round: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
         return jsonify({
             "success": False,
-            "error": str(e),
+            "error": "Internal server error",
         }), 500
 
 
@@ -5847,7 +5834,7 @@ def get_volatility(simulation_id: str):
         if error:
             return error
 
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         payload = volatility_service.compute_volatility_for_sim(sim_dir)
         if payload is None:
             return jsonify({
@@ -5878,10 +5865,10 @@ def get_volatility(simulation_id: str):
         return response
 
     except Exception as e:
-        logger.error(f"volatility: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
+        logger.exception(f"volatility: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
         return jsonify({
             "success": False,
-            "error": str(e),
+            "error": "Internal server error",
         }), 500
 
 
@@ -5922,7 +5909,7 @@ def get_cost_json(simulation_id: str):
         if error:
             return error
 
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         payload = cost_service.build_cost_payload(sim_dir, simulation_id)
         if payload is None:
             return jsonify({
@@ -5949,10 +5936,10 @@ def get_cost_json(simulation_id: str):
         return response
 
     except Exception as e:
-        logger.error(f"cost.json: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
+        logger.exception(f"cost.json: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
         return jsonify({
             "success": False,
-            "error": str(e),
+            "error": "Internal server error",
         }), 500
 
 
@@ -5994,7 +5981,7 @@ def get_clone_json(simulation_id: str):
         if error:
             return error
 
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         payload = clone_service.build_clone_payload(simulation_id, sim_dir)
         if payload is None:
             return jsonify({
@@ -6027,10 +6014,10 @@ def get_clone_json(simulation_id: str):
         return response
 
     except Exception as e:
-        logger.error(f"clone.json: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
+        logger.exception(f"clone.json: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
         return jsonify({
             "success": False,
-            "error": str(e),
+            "error": "Internal server error",
         }), 500
 
 
@@ -6079,7 +6066,7 @@ def get_agents_json(simulation_id: str):
         if error:
             return error
 
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         payload = agent_export.build_agent_export(simulation_id, sim_dir)
         if payload is None:
             return jsonify({
@@ -6110,10 +6097,10 @@ def get_agents_json(simulation_id: str):
         return response
 
     except Exception as e:
-        logger.error(f"agents.json: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
+        logger.exception(f"agents.json: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
         return jsonify({
             "success": False,
-            "error": str(e),
+            "error": "Internal server error",
         }), 500
 
 
@@ -6152,7 +6139,7 @@ def get_agent_sparklines(simulation_id: str):
         if error:
             return error
 
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         payload = agent_sparklines_service.build_agent_sparklines(sim_dir)
         if payload is None:
             return jsonify({
@@ -6176,10 +6163,10 @@ def get_agent_sparklines(simulation_id: str):
         return response
 
     except Exception as e:
-        logger.error(f"agent-sparklines: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
+        logger.exception(f"agent-sparklines: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
         return jsonify({
             "success": False,
-            "error": str(e),
+            "error": "Internal server error",
         }), 500
 
 
@@ -6242,15 +6229,15 @@ def get_polymarket_json(simulation_id: str):
         response.headers["Content-Disposition"] = (
             f'inline; filename="miroshark-{simulation_id[:12]}-polymarket.json"'
         )
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         surface_stats.increment_surface_stat(sim_dir, "polymarket_json")
         return response
 
     except Exception as e:
-        logger.error(f"polymarket.json: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
+        logger.exception(f"polymarket.json: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
         return jsonify({
             "success": False,
-            "error": str(e),
+            "error": "Internal server error",
         }), 500
 
 
@@ -6318,15 +6305,15 @@ def get_status_badge_svg(simulation_id: str):
         response.headers["Content-Disposition"] = (
             f'inline; filename="miroshark-{simulation_id[:12]}-badge.svg"'
         )
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         surface_stats.increment_surface_stat(sim_dir, "badge_svg")
         return response
 
     except Exception as e:
-        logger.error(f"badge.svg: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
+        logger.exception(f"badge.svg: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
         return jsonify({
             "success": False,
-            "error": str(e),
+            "error": "Internal server error",
         }), 500
 
 
@@ -6388,7 +6375,7 @@ def get_cite_bib(simulation_id: str):
                 "error": f"Simulation not found: {simulation_id}",
             }), 404
 
-        sim_dir = os.path.join(
+        sim_dir = safe_join(
             Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id
         )
         config_data = manager.get_simulation_config(simulation_id)
@@ -6404,7 +6391,7 @@ def get_cite_bib(simulation_id: str):
             )
             reproduce_bytes = repro_export.render_json_bytes(repro_blob)
         except Exception as exc:
-            logger.warning(
+            logger.exception(
                 f"cite.bib: reproduce.json hash unavailable for {simulation_id}: {exc}"
             )
             reproduce_bytes = None
@@ -6446,12 +6433,12 @@ def get_cite_bib(simulation_id: str):
         return response
 
     except Exception as e:
-        logger.error(
+        logger.exception(
             f"cite.bib: failed for {simulation_id}: {e}\n{traceback.format_exc()}"
         )
         return jsonify({
             "success": False,
-            "error": str(e),
+            "error": "Internal server error",
         }), 500
 
 
@@ -6497,7 +6484,7 @@ def get_archive_zip(simulation_id: str):
         state_dict = state.to_dict() if state is not None else None
 
         config_data = manager.get_simulation_config(simulation_id)
-        sim_dir = os.path.join(
+        sim_dir = safe_join(
             Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id
         )
         base_url = _resolve_share_base_url()
@@ -6553,13 +6540,13 @@ def get_archive_zip(simulation_id: str):
         return response
 
     except Exception as e:
-        logger.error(
+        logger.exception(
             f"archive.zip: failed for {simulation_id}: "
             f"{e}\n{traceback.format_exc()}"
         )
         return jsonify({
             "success": False,
-            "error": str(e),
+            "error": "Internal server error",
         }), 500
 
 
@@ -6598,7 +6585,7 @@ def _serve_thread(simulation_id: str, fmt: str):
         if error:
             return error
 
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         base = _resolve_share_base_url()
         watch_url = f"{base}/watch/{simulation_id}"
         share_url = f"{base}/share/{simulation_id}"
@@ -6639,10 +6626,10 @@ def _serve_thread(simulation_id: str, fmt: str):
         return response
 
     except Exception as e:
-        logger.error(f"thread: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
+        logger.exception(f"thread: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
         return jsonify({
             "success": False,
-            "error": str(e),
+            "error": "Internal server error",
         }), 500
 
 
@@ -6713,7 +6700,7 @@ def get_surface_stats(simulation_id: str):
         if error:
             return error
 
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         stats = surface_stats.read_surface_stats(sim_dir)
 
         return jsonify({
@@ -6723,10 +6710,10 @@ def get_surface_stats(simulation_id: str):
         })
 
     except Exception as e:
-        logger.error(f"surface-stats: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
+        logger.exception(f"surface-stats: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
         return jsonify({
             "success": False,
-            "error": str(e),
+            "error": "Internal server error",
         }), 500
 
 
@@ -6792,7 +6779,7 @@ def get_reproduce_config(simulation_id: str):
             }), 404
 
         config_data = manager.get_simulation_config(simulation_id)
-        sim_dir = os.path.join(
+        sim_dir = safe_join(
             Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id
         )
 
@@ -6819,13 +6806,13 @@ def get_reproduce_config(simulation_id: str):
         return response
 
     except Exception as e:
-        logger.error(
+        logger.exception(
             f"reproduce.json: failed for {simulation_id}: "
             f"{e}\n{traceback.format_exc()}"
         )
         return jsonify({
             "success": False,
-            "error": str(e),
+            "error": "Internal server error",
         }), 500
 
 
@@ -6872,7 +6859,7 @@ def get_notebook_ipynb(simulation_id: str):
                 "error": f"Simulation not found: {simulation_id}",
             }), 404
 
-        sim_dir = os.path.join(
+        sim_dir = safe_join(
             Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id
         )
 
@@ -6916,13 +6903,13 @@ def get_notebook_ipynb(simulation_id: str):
         return response
 
     except Exception as e:
-        logger.error(
+        logger.exception(
             f"notebook.ipynb: failed for {simulation_id}: "
             f"{e}\n{traceback.format_exc()}"
         )
         return jsonify({
             "success": False,
-            "error": str(e),
+            "error": "Internal server error",
         }), 500
 
 
@@ -7004,20 +6991,20 @@ def get_simulation_lineage(simulation_id: str):
 
         response = jsonify({"success": True, "data": payload})
         response.headers["Cache-Control"] = "public, max-age=300"
-        sim_dir = os.path.join(
+        sim_dir = safe_join(
             Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id
         )
         surface_stats.increment_surface_stat(sim_dir, "lineage")
         return response
 
     except Exception as e:
-        logger.error(
+        logger.exception(
             f"lineage: failed for {simulation_id}: "
             f"{e}\n{traceback.format_exc()}"
         )
         return jsonify({
             "success": False,
-            "error": str(e),
+            "error": "Internal server error",
         }), 500
 
 
@@ -7067,13 +7054,13 @@ def get_webhook_log(simulation_id: str):
             WEBHOOK_LOG_RETURN_LIMIT,
         )
 
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         data = read_webhook_log(sim_dir, limit=WEBHOOK_LOG_RETURN_LIMIT)
         return jsonify({"success": True, "data": data})
 
     except Exception as e:
-        logger.error(f"webhook-log: failed for {simulation_id}: {e}")
-        return jsonify({"success": False, "error": str(e)}), 500
+        logger.exception(f"webhook-log: failed for {simulation_id}: {e}")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 
 @simulation_bp.route('/<simulation_id>/webhook-retry', methods=['POST'])
@@ -7179,7 +7166,7 @@ def retry_webhook(simulation_id: str):
                     ),
                 }), 409
 
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         completed_at = getattr(run_state, "completed_at", None) if run_state else None
         result = retry_webhook_for_simulation(
             simulation_id,
@@ -7203,8 +7190,8 @@ def retry_webhook(simulation_id: str):
         return jsonify({"success": True, "data": result})
 
     except Exception as e:
-        logger.error(f"webhook-retry: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
-        return jsonify({"success": False, "error": str(e)}), 500
+        logger.exception(f"webhook-retry: failed for {simulation_id}: {e}\n{traceback.format_exc()}")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 
 # ============== OriginTrail DKG citation surface ==============
@@ -7232,7 +7219,8 @@ def get_dkg_citation(simulation_id: str):
         try:
             summary = _build_embed_summary_payload(simulation_id)
         except LookupError as exc:
-            return jsonify({"success": False, "error": str(exc)}), 404
+            logger.info("Request rejected: %s", exc)
+            return jsonify({"success": False, "error": "Not found"}), 404
 
         if not summary.get("is_public"):
             return jsonify({
@@ -7244,7 +7232,7 @@ def get_dkg_citation(simulation_id: str):
                 ),
             }), 403
 
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         citation = dkg_publisher.read_citation(sim_dir)
         if not citation:
             return jsonify({
@@ -7258,12 +7246,13 @@ def get_dkg_citation(simulation_id: str):
 
         return jsonify({"success": True, "data": citation})
     except ValueError as exc:
-        return jsonify({"success": False, "error": str(exc)}), 400
+        logger.info("Request rejected: %s", exc)
+        return jsonify({"success": False, "error": "Invalid request"}), 400
     except Exception as e:
-        logger.error(
+        logger.exception(
             f"dkg-citation: failed for {simulation_id}: {e}\n{traceback.format_exc()}"
         )
-        return jsonify({"success": False, "error": str(e)}), 500
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 
 @simulation_bp.route('/<simulation_id>/publish-dkg', methods=['POST'])
@@ -7322,7 +7311,8 @@ def publish_dkg(simulation_id: str):
         try:
             summary = _build_embed_summary_payload(simulation_id)
         except LookupError as exc:
-            return jsonify({"success": False, "error": str(exc)}), 404
+            logger.info("Request rejected: %s", exc)
+            return jsonify({"success": False, "error": "Not found"}), 404
 
         if not summary.get("is_public"):
             return jsonify({
@@ -7343,7 +7333,7 @@ def publish_dkg(simulation_id: str):
             }), 404
 
         config_data = manager.get_simulation_config(simulation_id)
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
 
         # Build the same reproduce.json bytes the public endpoint serves
         # so the on-chain SHA-256 matches what a verifier would compute
@@ -7432,12 +7422,13 @@ def publish_dkg(simulation_id: str):
         })
 
     except ValueError as exc:
-        return jsonify({"success": False, "error": str(exc)}), 400
+        logger.info("Request rejected: %s", exc)
+        return jsonify({"success": False, "error": "Invalid request"}), 400
     except Exception as e:
-        logger.error(
+        logger.exception(
             f"publish-dkg: failed for {simulation_id}: {e}\n{traceback.format_exc()}"
         )
-        return jsonify({"success": False, "error": str(e)}), 500
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 
 # ============== WaybackClaw AI Agent Archive ==============
@@ -7465,7 +7456,8 @@ def get_waybackclaw_record(simulation_id: str):
         try:
             summary = _build_embed_summary_payload(simulation_id)
         except LookupError as exc:
-            return jsonify({"success": False, "error": str(exc)}), 404
+            logger.info("Request rejected: %s", exc)
+            return jsonify({"success": False, "error": "Not found"}), 404
 
         if not summary.get("is_public"):
             return jsonify({
@@ -7477,7 +7469,7 @@ def get_waybackclaw_record(simulation_id: str):
                 ),
             }), 403
 
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         record = waybackclaw_publisher.read_record(sim_dir)
         if not record:
             return jsonify({
@@ -7491,12 +7483,13 @@ def get_waybackclaw_record(simulation_id: str):
 
         return jsonify({"success": True, "data": record})
     except ValueError as exc:
-        return jsonify({"success": False, "error": str(exc)}), 400
+        logger.info("Request rejected: %s", exc)
+        return jsonify({"success": False, "error": "Invalid request"}), 400
     except Exception as e:
-        logger.error(
+        logger.exception(
             f"waybackclaw-record: failed for {simulation_id}: {e}\n{traceback.format_exc()}"
         )
-        return jsonify({"success": False, "error": str(e)}), 500
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 
 @simulation_bp.route('/<simulation_id>/publish-waybackclaw', methods=['POST'])
@@ -7559,7 +7552,8 @@ def publish_waybackclaw(simulation_id: str):
         try:
             summary = _build_embed_summary_payload(simulation_id)
         except LookupError as exc:
-            return jsonify({"success": False, "error": str(exc)}), 404
+            logger.info("Request rejected: %s", exc)
+            return jsonify({"success": False, "error": "Not found"}), 404
 
         if not summary.get("is_public"):
             return jsonify({
@@ -7580,7 +7574,7 @@ def publish_waybackclaw(simulation_id: str):
             }), 404
 
         config_data = manager.get_simulation_config(simulation_id)
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
 
         # Build the same reproduce.json bytes the public endpoint
         # serves so the snapshot's reproduceConfigSha256 matches what
@@ -7661,12 +7655,13 @@ def publish_waybackclaw(simulation_id: str):
         })
 
     except ValueError as exc:
-        return jsonify({"success": False, "error": str(exc)}), 400
+        logger.info("Request rejected: %s", exc)
+        return jsonify({"success": False, "error": "Invalid request"}), 400
     except Exception as e:
-        logger.error(
+        logger.exception(
             f"publish-waybackclaw: failed for {simulation_id}: {e}\n{traceback.format_exc()}"
         )
-        return jsonify({"success": False, "error": str(e)}), 500
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 
 # ============== Public Gallery ==============
@@ -7949,8 +7944,8 @@ def batch_status_lookup():
             list(raw_ids),
         )
     except Exception as exc:
-        logger.error(f"batch-status: build failed: {exc}\n{traceback.format_exc()}")
-        return jsonify({"success": False, "error": str(exc)}), 500
+        logger.exception(f"batch-status: build failed: {exc}\n{traceback.format_exc()}")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
     response = jsonify({"success": True, "data": data})
     # No cache — the response is the live status of N sims; a cached
@@ -8061,12 +8056,12 @@ def list_public_simulations():
         # gallery amortises the work.
         all_cards: list[dict] = []
         for state in public_sims:
-            sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, state.simulation_id)
+            sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, state.simulation_id)
             try:
                 all_cards.append(_build_gallery_card_payload(state, sim_dir))
             except Exception as exc:
                 # One bad artifact shouldn't tank the whole gallery.
-                logger.warning(
+                logger.exception(
                     f"public-gallery: failed to build card for {state.simulation_id}: {exc}"
                 )
                 continue
@@ -8081,7 +8076,7 @@ def list_public_simulations():
         if sort_key == "trending":
             from ..services import surface_stats as _surface_stats
             for card in all_cards:
-                sim_dir = os.path.join(
+                sim_dir = safe_join(
                     Config.WONDERWALL_SIMULATION_DATA_DIR,
                     card.get("simulation_id") or "",
                 )
@@ -8134,11 +8129,10 @@ def list_public_simulations():
         return response
 
     except Exception as e:
-        logger.error(f"Failed to list public simulations: {str(e)}")
+        logger.exception(f"Failed to list public simulations: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -8160,10 +8154,12 @@ def get_simulation_posts(simulation_id: str):
         platform = request.args.get('platform', 'reddit')
         limit = request.args.get('limit', 50, type=int)
         offset = request.args.get('offset', 0, type=int)
+        if platform not in ("twitter", "reddit", "polymarket"):
+            return jsonify({"success": False, "error": "Invalid platform"}), 400
         
-        sim_dir = os.path.join(
-            os.path.dirname(__file__),
-            f'../../uploads/simulations/{simulation_id}'
+        sim_dir = safe_join(
+            os.path.join(os.path.dirname(__file__), '../../uploads/simulations'),
+            simulation_id,
         )
         
         db_file = f"{platform}_simulation.db"
@@ -8214,11 +8210,10 @@ def get_simulation_posts(simulation_id: str):
         })
         
     except Exception as e:
-        logger.error(f"Failed to get posts: {str(e)}")
+        logger.exception(f"Failed to get posts: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -8349,23 +8344,24 @@ def interview_agent():
         })
 
     except ValueError as e:
+        logger.info("Request rejected: %s", e)
         return jsonify({
             "success": False,
-            "error": str(e)
+            "error": "Invalid request"
         }), 400
 
     except TimeoutError as e:
+        logger.info("Request rejected: %s", e)
         return jsonify({
             "success": False,
-            "error": f"Timed out waiting for interview response: {str(e)}"
+            "error": "Request timed out"
         }), 504
 
     except Exception as e:
-        logger.error(f"Interview failed: {str(e)}")
+        logger.exception(f"Interview failed: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -8514,23 +8510,24 @@ def interview_agents_batch():
         })
 
     except ValueError as e:
+        logger.info("Request rejected: %s", e)
         return jsonify({
             "success": False,
-            "error": str(e)
+            "error": "Invalid request"
         }), 400
 
     except TimeoutError as e:
+        logger.info("Request rejected: %s", e)
         return jsonify({
             "success": False,
-            "error": f"Timed out waiting for batch interview response: {str(e)}"
+            "error": "Request timed out"
         }), 504
 
     except Exception as e:
-        logger.error(f"Batch interview failed: {str(e)}")
+        logger.exception(f"Batch interview failed: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -8595,11 +8592,10 @@ def get_interview_history():
         })
 
     except Exception as e:
-        logger.error(f"Failed to get interview history: {str(e)}")
+        logger.exception(f"Failed to get interview history: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -8657,11 +8653,10 @@ def get_env_status():
         })
 
     except Exception as e:
-        logger.error(f"Failed to get environment status: {str(e)}")
+        logger.exception(f"Failed to get environment status: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -8717,11 +8712,10 @@ def restart_env():
         })
 
     except Exception as e:
-        logger.error(f"Failed to restart env: {str(e)}")
+        logger.exception(f"Failed to restart env: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -8778,17 +8772,17 @@ def close_simulation_env():
         })
         
     except ValueError as e:
+        logger.info("Request rejected: %s", e)
         return jsonify({
             "success": False,
-            "error": str(e)
+            "error": "Invalid request"
         }), 400
         
     except Exception as e:
-        logger.error(f"Failed to shut down environment: {str(e)}")
+        logger.exception(f"Failed to shut down environment: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -8855,9 +8849,9 @@ def export_simulation_data(simulation_id: str):
         # --- Posts (both platforms) ---
         if 'posts' in include_sections:
             import sqlite3
-            sim_dir = os.path.join(
-                os.path.dirname(__file__),
-                f'../../uploads/simulations/{simulation_id}'
+            sim_dir = safe_join(
+                os.path.join(os.path.dirname(__file__), '../../uploads/simulations'),
+                simulation_id,
             )
             all_posts = []
             for platform in ('twitter', 'reddit'):
@@ -8928,11 +8922,10 @@ def export_simulation_data(simulation_id: str):
         )
 
     except Exception as e:
-        logger.error(f"Failed to export simulation data: {str(e)}")
+        logger.exception(f"Failed to export simulation data: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -9002,7 +8995,7 @@ def compare_simulations():
             Reads the AmM reserve table to derive price_yes = reserve_no / (reserve_yes + reserve_no)
             per round. Returns an empty list if Polymarket was not enabled or the DB does not exist.
             """
-            sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, sim_id)
+            sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, sim_id)
             db_path = os.path.join(sim_dir, 'polymarket', 'polymarket.db')
             if not os.path.exists(db_path):
                 return []
@@ -9108,11 +9101,10 @@ def compare_simulations():
         })
 
     except Exception as e:
-        logger.error(f"Failed to compare simulations: {str(e)}")
+        logger.exception(f"Failed to compare simulations: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -9182,7 +9174,7 @@ def resolve_simulation(simulation_id: str):
                 "error": _t(f"Simulation not found: {simulation_id}", f"未找到模拟:{simulation_id}", locale)
             }), 404
 
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
 
         # Attempt to read final Polymarket consensus from the SQLite database
         predicted_consensus = None
@@ -9229,7 +9221,7 @@ def resolve_simulation(simulation_id: str):
                         accuracy_score = 1.0 if actual_outcome == "NO" else 0.0
 
             except Exception as e:
-                logger.warning(f"Could not read Polymarket data for {simulation_id}: {e}")
+                logger.exception(f"Could not read Polymarket data for {simulation_id}: {e}")
 
         resolution = {
             "simulation_id": simulation_id,
@@ -9253,11 +9245,10 @@ def resolve_simulation(simulation_id: str):
         })
 
     except Exception as e:
-        logger.error(f"Failed to resolve simulation: {str(e)}")
+        logger.exception(f"Failed to resolve simulation: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -9327,7 +9318,7 @@ def simulation_outcome(simulation_id: str):
                 locale,
             )}), 404
 
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
 
         if request.method == 'GET':
             outcome = _read_outcome_file(sim_dir)
@@ -9423,11 +9414,10 @@ def simulation_outcome(simulation_id: str):
         return jsonify({"success": True, "data": _read_outcome_file(sim_dir)})
 
     except Exception as e:
-        logger.error(f"Failed to handle outcome for {simulation_id}: {str(e)}")
+        logger.exception(f"Failed to handle outcome for {simulation_id}: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc(),
+            "error": "Internal server error",
         }), 500
 
 
@@ -9463,7 +9453,7 @@ def generate_simulation_article(simulation_id: str):
         force_regenerate = body.get('force_regenerate', False)
         share_url = body.get('share_url', '')
 
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         if not os.path.exists(sim_dir):
             return jsonify({
                 "success": False,
@@ -9739,7 +9729,7 @@ Return only the article in Markdown."""
             with open(cache_path, 'w', encoding='utf-8') as f:
                 json.dump({'article_text': article_text, 'generated_at': datetime.now(timezone.utc).isoformat()}, f)
         except Exception as e:
-            logger.warning(f"Failed to cache generated article for {simulation_id}: {e}")
+            logger.exception(f"Failed to cache generated article for {simulation_id}: {e}")
 
         return jsonify({
             "success": True,
@@ -9750,11 +9740,10 @@ Return only the article in Markdown."""
         })
 
     except Exception as e:
-        logger.error(f"Failed to generate article for {simulation_id}: {str(e)}")
+        logger.exception(f"Failed to generate article for {simulation_id}: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -9773,7 +9762,7 @@ def _build_agent_trace(simulation_id: str, agent_name: str) -> dict:
             'platforms': [str, ...]
         }
     """
-    sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+    sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
 
     rounds: dict = {}
     total_posts = 0
@@ -9891,7 +9880,7 @@ def trace_interview_agent(simulation_id: str, agent_name: str):
                 locale,
             )}), 400
 
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         if not os.path.exists(sim_dir):
             return jsonify({"success": False, "error": _t(
                 f"Simulation not found: {simulation_id}",
@@ -9941,7 +9930,7 @@ def trace_interview_agent(simulation_id: str, agent_name: str):
                             profile_lines.append(f"Country: {country}")
                         break
             except Exception as e:
-                logger.warning(f"Could not load profile for {agent_name}: {e}")
+                logger.exception(f"Could not load profile for {agent_name}: {e}")
 
         profile_summary = '\n'.join(profile_lines) if profile_lines else 'No profile data available.'
 
@@ -10002,7 +9991,7 @@ def trace_interview_agent(simulation_id: str, agent_name: str):
         os.makedirs(interviews_dir, exist_ok=True)
 
         safe_name = ''.join(c if c.isalnum() or c in '-_.' else '_' for c in agent_name)
-        transcript_path = os.path.join(interviews_dir, f'{safe_name}.json')
+        transcript_path = safe_join(interviews_dir, f'{safe_name}.json')
 
         transcript = []
         if os.path.exists(transcript_path):
@@ -10028,7 +10017,7 @@ def trace_interview_agent(simulation_id: str, agent_name: str):
                     'last_updated': datetime.now(timezone.utc).isoformat(),
                 }, f, ensure_ascii=False, indent=2)
         except Exception as e:
-            logger.warning(f"Failed to save interview transcript for {agent_name}: {e}")
+            logger.exception(f"Failed to save interview transcript for {agent_name}: {e}")
 
         return jsonify({
             "success": True,
@@ -10041,11 +10030,10 @@ def trace_interview_agent(simulation_id: str, agent_name: str):
         })
 
     except Exception as e:
-        logger.error(f"Trace interview failed for {agent_name} in {simulation_id}: {e}")
+        logger.exception(f"Trace interview failed for {agent_name} in {simulation_id}: {e}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -10072,7 +10060,7 @@ def get_agent_interview_transcript(simulation_id: str, agent_name: str):
     """
     locale = get_locale(request)
     try:
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         if not os.path.exists(sim_dir):
             return jsonify({"success": False, "error": _t(
                 f"Simulation not found: {simulation_id}",
@@ -10081,7 +10069,7 @@ def get_agent_interview_transcript(simulation_id: str, agent_name: str):
             )}), 404
 
         safe_name = ''.join(c if c.isalnum() or c in '-_.' else '_' for c in agent_name)
-        transcript_path = os.path.join(sim_dir, 'interviews', f'{safe_name}.json')
+        transcript_path = safe_join(sim_dir, 'interviews', f'{safe_name}.json')
 
         if not os.path.exists(transcript_path):
             return jsonify({
@@ -10107,11 +10095,10 @@ def get_agent_interview_transcript(simulation_id: str, agent_name: str):
         })
 
     except Exception as e:
-        logger.error(f"Failed to get interview transcript for {agent_name}: {e}")
+        logger.exception(f"Failed to get interview transcript for {agent_name}: {e}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -10141,10 +10128,10 @@ def get_push_vapid_public_key():
             "data": {"public_key": key}
         })
     except Exception as e:
-        logger.error(f"Failed to get VAPID public key: {e}")
+        logger.exception(f"Failed to get VAPID public key: {e}")
         return jsonify({
             "success": False,
-            "error": str(e),
+            "error": "Internal server error",
         }), 500
 
 
@@ -10199,7 +10186,8 @@ def subscribe_push_notification():
         try:
             validate_simulation_id(simulation_id)
         except ValueError as exc:
-            return jsonify({"success": False, "error": str(exc)}), 400
+            logger.info("Request rejected: %s", exc)
+            return jsonify({"success": False, "error": "Invalid request"}), 400
 
         from ..services.push_notification_service import save_subscription
         save_subscription(simulation_id, subscription)
@@ -10207,10 +10195,10 @@ def subscribe_push_notification():
         return jsonify({"success": True})
 
     except Exception as e:
-        logger.error(f"Failed to store push subscription: {e}")
+        logger.exception(f"Failed to store push subscription: {e}")
         return jsonify({
             "success": False,
-            "error": str(e),
+            "error": "Internal server error",
         }), 500
 
 
@@ -10243,7 +10231,8 @@ def test_push_notification():
         try:
             validate_simulation_id(simulation_id)
         except ValueError as exc:
-            return jsonify({"success": False, "error": str(exc)}), 400
+            logger.info("Request rejected: %s", exc)
+            return jsonify({"success": False, "error": "Invalid request"}), 400
 
         from ..services.push_notification_service import send_push_notification
         send_push_notification(
@@ -10256,10 +10245,10 @@ def test_push_notification():
         return jsonify({"success": True})
 
     except Exception as e:
-        logger.error(f"Failed to send test push notification: {e}")
+        logger.exception(f"Failed to send test push notification: {e}")
         return jsonify({
             "success": False,
-            "error": str(e),
+            "error": "Internal server error",
         }), 500
 
 
@@ -10311,7 +10300,7 @@ def inject_director_event(simulation_id: str):
                 locale,
             )}), 400
 
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         if not os.path.exists(sim_dir):
             return jsonify({"success": False, "error": _t(
                 f"Simulation not found: {simulation_id}",
@@ -10347,8 +10336,8 @@ def inject_director_event(simulation_id: str):
         })
 
     except Exception as e:
-        logger.error(f"Failed to inject director event: {e}")
-        return jsonify({"success": False, "error": str(e)}), 500
+        logger.exception(f"Failed to inject director event: {e}")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 
 @simulation_bp.route('/<simulation_id>/director/events', methods=['GET'])
@@ -10369,7 +10358,7 @@ def get_director_events(simulation_id: str):
 
     locale = get_locale(request)
     try:
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         if not os.path.exists(sim_dir):
             return jsonify({"success": False, "error": _t(
                 f"Simulation not found: {simulation_id}",
@@ -10384,8 +10373,8 @@ def get_director_events(simulation_id: str):
         })
 
     except Exception as e:
-        logger.error(f"Failed to get director events: {e}")
-        return jsonify({"success": False, "error": str(e)}), 500
+        logger.exception(f"Failed to get director events: {e}")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
 
 @simulation_bp.route('/<simulation_id>/interaction-network', methods=['GET'])
@@ -10400,7 +10389,7 @@ def get_interaction_network(simulation_id: str):
 
     locale = get_locale(request)
     try:
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         if not os.path.exists(sim_dir):
             return jsonify({"success": False, "error": _t(
                 f"Simulation not found: {simulation_id}",
@@ -10656,11 +10645,10 @@ def get_interaction_network(simulation_id: str):
         return jsonify({"success": True, "data": result})
 
     except Exception as e:
-        logger.error(f"Failed to compute interaction network: {str(e)}")
+        logger.exception(f"Failed to compute interaction network: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500
 
 
@@ -10734,7 +10722,7 @@ def _demo_load_profiles(sim_dir: str) -> list:
             with open(reddit_path, 'r', encoding='utf-8') as f:
                 profiles = json.load(f)
         except Exception as e:
-            logger.warning(f"Failed to load reddit_profiles.json: {e}")
+            logger.exception(f"Failed to load reddit_profiles.json: {e}")
 
     if not profiles:
         twitter_path = os.path.join(sim_dir, "twitter_profiles.csv")
@@ -10744,7 +10732,7 @@ def _demo_load_profiles(sim_dir: str) -> list:
                     reader = csv.DictReader(f)
                     profiles = list(reader)
             except Exception as e:
-                logger.warning(f"Failed to load twitter_profiles.csv: {e}")
+                logger.exception(f"Failed to load twitter_profiles.csv: {e}")
 
     return profiles if isinstance(profiles, list) else []
 
@@ -10903,7 +10891,7 @@ def get_demographic_breakdown(simulation_id: str):
     """
     locale = get_locale(request)
     try:
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id)
         if not os.path.exists(sim_dir):
             return jsonify({"success": False, "error": _t(
                 f"Simulation not found: {simulation_id}",
@@ -11106,9 +11094,8 @@ def get_demographic_breakdown(simulation_id: str):
         return jsonify({"success": True, "data": result})
 
     except Exception as e:
-        logger.error(f"Failed to compute demographic breakdown: {str(e)}")
+        logger.exception(f"Failed to compute demographic breakdown: {str(e)}")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error",
         }), 500

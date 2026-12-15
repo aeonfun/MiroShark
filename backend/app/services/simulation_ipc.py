@@ -18,6 +18,7 @@ from datetime import datetime
 from enum import Enum
 
 from ..utils.logger import get_logger
+from ..utils.validation import safe_join
 
 logger = get_logger('miroshark.simulation_ipc')
 
@@ -138,13 +139,13 @@ class SimulationIPCClient:
             args=args
         )
         
-        command_file = os.path.join(self.commands_dir, f"{command_id}.json")
+        command_file = safe_join(self.commands_dir, f"{command_id}.json")
         with open(command_file, 'w', encoding='utf-8') as f:
             json.dump(command.to_dict(), f, ensure_ascii=False, indent=2)
 
         logger.info(f"Sent IPC command: {command_type.value}, command_id={command_id}")
 
-        response_file = os.path.join(self.responses_dir, f"{command_id}.json")
+        response_file = safe_join(self.responses_dir, f"{command_id}.json")
         start_time = time.time()
         
         while time.time() - start_time < timeout:

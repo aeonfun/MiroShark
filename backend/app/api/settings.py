@@ -365,10 +365,10 @@ def test_llm():
         })
 
     except Exception as e:
-        logger.warning("LLM test failed: %s", e)
+        logger.exception("LLM test failed: %s", e)
         return jsonify({
             'success': False,
-            'error': str(e),
+            'error': "Internal server error",
         }), 200  # Return 200 so the frontend can read the error body
 
 
@@ -404,7 +404,7 @@ def test_searxng():
         }), 200
     except SearxngError as exc:
         logger.warning("SearXNG test failed: %s", exc)
-        return jsonify({'success': False, 'error': str(exc)}), 200
+        return jsonify({'success': False, 'error': "Internal server error"}), 200
 
 
 @settings_bp.route('/test-webhook', methods=['POST'])
@@ -437,10 +437,10 @@ def test_webhook():
     try:
         result = send_test_webhook(url, base_url=base_url)
     except Exception as exc:
-        logger.warning("Webhook test failed: %s", exc)
+        logger.exception("Webhook test failed: %s", exc)
         return jsonify({
             'success': False,
-            'error': str(exc),
+            'error': "Internal server error",
         }), 200
 
     return jsonify({
