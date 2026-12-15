@@ -114,7 +114,7 @@ _CATALOG: List[Dict[str, Any]] = [
         "url": "https://github.com/madebyshun/blue-agent",
         "description": "Autonomous agent harness wrapping MiroShark for unattended scenario simulations.",
         "category": "agent",
-        "x_handle": "blueagent_",
+        "x_handle": None,
         "repo": "https://github.com/madebyshun/blue-agent",
     },
     {

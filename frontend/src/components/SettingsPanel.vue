@@ -479,7 +479,7 @@
               v-model="form.integrations.webhook.public_base_url"
               class="field-input"
               type="text"
-              placeholder="https://miroshark.app"
+              placeholder="https://miroshark.example.com"
               autocomplete="off"
               spellcheck="false"
             />
