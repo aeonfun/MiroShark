@@ -427,7 +427,7 @@ def _broadcast_js() -> str:
   var bootstrap = (function () {
     var node = document.getElementById('watch-bootstrap');
     if (!node) return {};
-    try { return JSON.parse(node.textContent || '{}'); }
+    try { return JSON.parse(node.getAttribute('data-state') || '{}'); }
     catch (err) { return {}; }
   })();
 
@@ -707,9 +707,8 @@ def render_watch_html(
     )
     description = _build_meta_description(summary if is_public else None)
 
-    # JSON literal handed to the in-page poller. ``json.dumps`` is safe
-    # to embed inside a ``<script>`` block as long as we close any
-    # accidental ``</`` sequences, which the HTML escape below covers.
+    # JSON literal handed to the in-page poller through an escaped
+    # ``data-state`` attribute (see the markup below).
     bootstrap = _build_initial_state(simulation_id, summary if is_public else None)
     bootstrap_json = json.dumps(bootstrap, ensure_ascii=False, separators=(",", ":"))
 
@@ -898,9 +897,12 @@ def render_watch_html(
         "<div class=\"footer\">"
         f"<a href=\"{spa_e}\">Open in MiroShark ↗</a>"
         "</div>\n"
-        "<script id=\"watch-bootstrap\" type=\"application/json\">"
-        + html.escape(bootstrap_json, quote=False)
-        + "</script>\n"
+        # The bootstrap JSON rides in an attribute: attribute escaping is
+        # decoded by the browser, so the JSON round-trips exactly and can
+        # never close a tag.
+        "<div id=\"watch-bootstrap\" hidden data-state=\""
+        + html.escape(bootstrap_json, quote=True)
+        + "\"></div>\n"
         "<script>"
         + _broadcast_js()
         + "</script>\n"

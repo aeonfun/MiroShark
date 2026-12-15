@@ -13,7 +13,7 @@ import os
 import time
 from datetime import datetime
 
-from flask import request, Response, stream_with_context
+from flask import jsonify, request, Response, stream_with_context
 
 from . import observability_bp
 from ..config import Config
@@ -155,13 +155,13 @@ def get_events():
         platform=filter_platform,
     )
 
-    return {
+    return jsonify({
         'success': True,
         'events': events,
         'from_line': from_line,
         'total_lines': total_lines,
         'has_more': total_lines > from_line + limit,
-    }
+    })
 
 
 # ---------------------------------------------------------------------------
@@ -193,7 +193,7 @@ def get_stats():
     }
 
     if not os.path.exists(path):
-        return {'success': True, 'stats': stats}
+        return jsonify({'success': True, 'stats': stats})
 
     try:
         with open(path, 'r', encoding='utf-8') as f:
@@ -232,7 +232,7 @@ def get_stats():
     if stats['llm_calls'] > 0:
         stats['avg_latency_ms'] = round(stats['total_latency_ms'] / stats['llm_calls'], 1)
 
-    return {'success': True, 'stats': stats}
+    return jsonify({'success': True, 'stats': stats})
 
 
 # ---------------------------------------------------------------------------
@@ -286,12 +286,12 @@ def get_llm_calls():
         except OSError:
             pass
 
-    return {
+    return jsonify({
         'success': True,
         'calls': calls,
         'count': len(calls),
         'from_line': from_line,
-    }
+    })
 
 
 # ---------------------------------------------------------------------------

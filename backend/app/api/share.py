@@ -88,13 +88,11 @@ def _render_landing_html(
     if len(description) > 280:
         description = description[:277].rstrip() + "…"
 
-    import json as _json
 
     title_e = _esc(title)
     desc_e = _esc(description)
     card_e = _esc(card_url)
     spa_e = _esc(spa_url)
-    spa_js = _json.dumps(spa_url)  # safe for inline <script> string literal
 
     # Farcaster Frame v2 meta-tag block. Emitted only for published
     # sims — private sims fall through to the generic OG preview so
@@ -180,7 +178,9 @@ def _render_landing_html(
         f"  <p><a href=\"{spa_e}\">Continue →</a></p>\n"
         "</div>\n"
         "<script>\n"
-        f"  window.location.replace({spa_js});\n"
+        # Read the target back from the escaped canonical link instead of
+        # writing the URL into the script body.
+        "  window.location.replace(document.querySelector('link[rel=\"canonical\"]').getAttribute('href'));\n"
         "</script>\n"
         "</body>\n"
         "</html>\n"
@@ -456,8 +456,6 @@ def _render_private_preview_html(
     """
     title_e = _esc(f"MiroShark — Private Preview · {simulation_id}")
     spa_e = _esc(spa_url)
-    import json as _json
-    spa_js = _json.dumps(spa_url)
 
     if scenario:
         scenario_clean = scenario.strip()
@@ -513,7 +511,9 @@ def _render_private_preview_html(
         f"{expires_block}"
         "</div>\n"
         "<script>\n"
-        f"  window.location.replace({spa_js});\n"
+        # Read the target back from the escaped canonical link instead of
+        # writing the URL into the script body.
+        "  window.location.replace(document.querySelector('link[rel=\"canonical\"]').getAttribute('href'));\n"
         "</script>\n"
         "</body>\n"
         "</html>\n"
