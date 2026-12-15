@@ -954,7 +954,8 @@ def _post_json(url: str, payload: Dict[str, Any], timeout: float) -> Tuple[bool,
     try:
         body = json.dumps(payload).encode('utf-8')
     except Exception as exc:
-        return False, f"Could not serialize payload ({type(exc).__name__})"
+        logger.warning("webhook payload not serializable: %s", exc)
+        return False, "Could not serialize payload"
 
     headers: Dict[str, str] = {
         'Content-Type': 'application/json; charset=utf-8',
@@ -989,7 +990,8 @@ def _post_json(url: str, payload: Dict[str, Any], timeout: float) -> Tuple[bool,
         reason = getattr(exc, 'reason', exc)
         return False, f"URL error: {reason}"
     except Exception as exc:
-        return False, f"{type(exc).__name__}: {exc}"
+        logger.warning("outbound request failed: %s", exc)
+        return False, "request failed (see server logs)"
 
 
 def _resolve_webhook_url() -> str:
