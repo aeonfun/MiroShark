@@ -52,14 +52,17 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import ipaddress
 import json
 import os
+import socket
 import threading
 import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple, TypedDict
+from urllib.parse import urlsplit
 
 from ..utils.logger import get_logger
 from .simulation_run_state import SimulationRunState
@@ -897,6 +900,55 @@ def build_test_payload(scenario: str) -> WebhookPayload:
     return payload
 
 
+def _private_targets_allowed() -> bool:
+    """Self-hosters can opt in to LAN / localhost webhook receivers."""
+    return os.environ.get('WEBHOOK_ALLOW_PRIVATE_TARGETS', '').strip().lower() in ('1', 'true', 'yes')
+
+
+def _check_webhook_target(url: str) -> Optional[str]:
+    """SSRF guard for the outbound POST. Returns an error string or ``None``.
+
+    Only http(s) is allowed, and every address the host resolves to must be
+    public: loopback, private, link-local (cloud metadata), multicast,
+    reserved and unspecified addresses are refused unless
+    ``WEBHOOK_ALLOW_PRIVATE_TARGETS`` is set.
+    """
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return "invalid webhook URL"
+    if parts.scheme not in ('http', 'https') or not parts.hostname:
+        return "webhook URL must be http(s) with a host"
+    if _private_targets_allowed():
+        return None
+    try:
+        port = parts.port or (443 if parts.scheme == 'https' else 80)
+        infos = socket.getaddrinfo(parts.hostname, port, proto=socket.IPPROTO_TCP)
+    except (OSError, ValueError):
+        return "could not resolve webhook host"
+    for info in infos:
+        addr = ipaddress.ip_address(info[4][0].split('%', 1)[0])
+        if (addr.is_private or addr.is_loopback or addr.is_link_local
+                or addr.is_multicast or addr.is_reserved or addr.is_unspecified):
+            return "webhook host resolves to a private or internal address"
+    return None
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuse redirects so a public URL can not bounce the POST inward."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_WEBHOOK_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
+def _urlopen(req: urllib.request.Request, timeout: float):
+    """Open ``req`` without following redirects."""
+    return _WEBHOOK_OPENER.open(req, timeout=timeout)
+
+
 def _post_json(url: str, payload: Dict[str, Any], timeout: float) -> Tuple[bool, str]:
     """Issue the POST. Returns ``(ok, message)`` — never raises."""
     try:
@@ -914,6 +966,10 @@ def _post_json(url: str, payload: Dict[str, Any], timeout: float) -> Tuple[bool,
     if signature is not None:
         headers[SIGNATURE_HEADER] = signature
 
+    target_error = _check_webhook_target(url)
+    if target_error:
+        return False, target_error
+
     req = urllib.request.Request(
         url,
         data=body,
@@ -922,7 +978,7 @@ def _post_json(url: str, payload: Dict[str, Any], timeout: float) -> Tuple[bool,
     )
 
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with _urlopen(req, timeout=timeout) as resp:
             status_code = resp.getcode()
             if 200 <= status_code < 300:
                 return True, f"HTTP {status_code}"
