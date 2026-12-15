@@ -143,7 +143,7 @@ cp .env.example .env    # paste one OpenRouter key
 <table width="100%" border="0" cellspacing="0" role="presentation">
   <tr>
     <td align="center" valign="middle" width="50%">
-      <a href="https://x.com/miroshark_" title="Follow @miroshark_ on X"><img src="../docs/images/comm-x.jpg" alt="Follow @miroshark_ on X for launches, demos, and updates." width="100%"/></a>
+      <a href="https://x.com/aeonframework" title="Follow @aeonframework on X"><img src="../docs/images/comm-x.jpg" alt="Follow @aeonframework on X for launches, demos, and updates." width="100%"/></a>
     </td>
     <td align="center" valign="middle" width="50%">
       <a href="https://www.miroshark.xyz/docs" title="Read the MiroShark docs"><img src="../docs/images/comm-docs.jpg" alt="Read the MiroShark documentation." width="100%"/></a>
@@ -166,7 +166,7 @@ cp .env.example .env    # paste one OpenRouter key
 
 <p align="center">
   📝 <a href="CONTRIBUTING.md"><b>Contributing guide</b></a> &nbsp;·&nbsp;
-  💬 <a href="https://x.com/miroshark_"><b>Say hi on X</b></a>
+  💬 <a href="https://x.com/aeonframework"><b>Say hi on X</b></a>
 </p>
 
 <br/><br/>
