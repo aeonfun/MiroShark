@@ -229,7 +229,7 @@ def _request(
         try:
             data = json.dumps(body).encode("utf-8")
         except Exception as exc:
-            return False, 0, f"could not serialize request body: {exc}"
+            return False, 0, f"could not serialize request body ({type(exc).__name__})"
         headers["Content-Type"] = "application/json; charset=utf-8"
 
     req = urllib.request.Request(url, data=data, method=method, headers=headers)

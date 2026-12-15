@@ -199,9 +199,9 @@ def share_landing(simulation_id: str):
     locale = get_locale(request)
     try:
         validate_simulation_id(simulation_id)
-    except ValueError as exc:
+    except ValueError:
         return Response(
-            _t(f"Invalid simulation id: {exc}", f"无效的模拟 ID:{exc}", locale),
+            _t("Invalid simulation id", "无效的模拟 ID", locale),
             status=400,
             mimetype="text/plain",
         )

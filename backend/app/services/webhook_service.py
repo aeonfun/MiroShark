@@ -954,7 +954,7 @@ def _post_json(url: str, payload: Dict[str, Any], timeout: float) -> Tuple[bool,
     try:
         body = json.dumps(payload).encode('utf-8')
     except Exception as exc:
-        return False, f"Could not serialize payload: {exc}"
+        return False, f"Could not serialize payload ({type(exc).__name__})"
 
     headers: Dict[str, str] = {
         'Content-Type': 'application/json; charset=utf-8',
