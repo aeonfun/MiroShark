@@ -127,8 +127,8 @@ def get_activity_feed() -> Response:
             limit=limit,
         )
     except Exception as exc:
-        logger.error(f"Failed to build activity feed: {exc}")
-        return jsonify({"success": False, "error": str(exc)}), 500
+        logger.exception(f"Failed to build activity feed: {exc}")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
     etag = activity_feed_service.feed_etag(payload)
     if_none_match = (request.headers.get("If-None-Match") or "").strip()

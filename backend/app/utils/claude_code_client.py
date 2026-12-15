@@ -102,7 +102,9 @@ class ClaudeCodeClient:
         )
         prompt = self._build_prompt(messages, json_mode=json_mode)
 
-        cmd = ["claude", "-p", prompt, "--output-format", "json"]
+        # The prompt goes in on stdin, never as an argument, so text pulled
+        # from fetched pages or user input can not be read as a CLI flag.
+        cmd = ["claude", "-p", "--output-format", "json"]
         if self.model:
             cmd.extend(["--model", self.model])
         if max_tokens:
@@ -114,6 +116,7 @@ class ClaudeCodeClient:
         try:
             result = subprocess.run(
                 cmd,
+                input=prompt,
                 capture_output=True,
                 text=True,
                 timeout=self.timeout

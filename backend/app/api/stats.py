@@ -98,8 +98,8 @@ def get_platform_stats() -> Response:
             Config.WONDERWALL_SIMULATION_DATA_DIR
         )
     except Exception as exc:
-        logger.error(f"Failed to compute platform stats: {exc}")
-        return jsonify({"success": False, "error": str(exc)}), 500
+        logger.exception(f"Failed to compute platform stats: {exc}")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
     etag = platform_stats_service.stats_etag(payload)
     if_none_match = (request.headers.get("If-None-Match") or "").strip()
@@ -162,8 +162,8 @@ def get_outcome_distribution() -> Response:
             Config.WONDERWALL_SIMULATION_DATA_DIR
         )
     except Exception as exc:
-        logger.error(f"Failed to build outcome distribution: {exc}")
-        return jsonify({"success": False, "error": str(exc)}), 500
+        logger.exception(f"Failed to build outcome distribution: {exc}")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
     etag = outcome_distribution_service.distribution_etag(payload)
     if_none_match = (request.headers.get("If-None-Match") or "").strip()
@@ -199,7 +199,7 @@ def get_platform_stats_badge() -> Response:
         )
         count = int(payload.get("total_sims", 0) or 0)
     except Exception as exc:
-        logger.warning(
+        logger.exception(
             f"platform-stats badge: stats computation failed, rendering 0-sim badge: {exc}"
         )
         count = 0
@@ -288,8 +288,8 @@ def get_project_stats(project_id: str) -> Response:
             project_id,
         )
     except Exception as exc:
-        logger.error(f"Failed to compute project stats for {project_id!r}: {exc}")
-        return jsonify({"success": False, "error": str(exc)}), 500
+        logger.exception(f"Failed to compute project stats for {project_id!r}: {exc}")
+        return jsonify({"success": False, "error": "Internal server error"}), 500
 
     etag = project_stats_service.stats_etag(payload)
     if_none_match = (request.headers.get("If-None-Match") or "").strip()

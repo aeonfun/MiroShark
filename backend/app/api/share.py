@@ -31,7 +31,6 @@ the cast preview.
 from __future__ import annotations
 
 import html
-import os
 from urllib.parse import quote, urlparse
 from flask import Blueprint, Response, request
 
@@ -40,6 +39,7 @@ from ..services.simulation_manager import SimulationManager
 from ..utils.base_url import resolve_public_base_url as _resolve_oembed_base_url
 from ..utils.i18n import get_locale, t as _t
 from ..utils.validation import validate_simulation_id
+from ..utils.validation import safe_join
 
 
 share_bp = Blueprint('share', __name__)
@@ -88,13 +88,11 @@ def _render_landing_html(
     if len(description) > 280:
         description = description[:277].rstrip() + "…"
 
-    import json as _json
 
     title_e = _esc(title)
     desc_e = _esc(description)
     card_e = _esc(card_url)
     spa_e = _esc(spa_url)
-    spa_js = _json.dumps(spa_url)  # safe for inline <script> string literal
 
     # Farcaster Frame v2 meta-tag block. Emitted only for published
     # sims — private sims fall through to the generic OG preview so
@@ -180,7 +178,9 @@ def _render_landing_html(
         f"  <p><a href=\"{spa_e}\">Continue →</a></p>\n"
         "</div>\n"
         "<script>\n"
-        f"  window.location.replace({spa_js});\n"
+        # Read the target back from the escaped canonical link instead of
+        # writing the URL into the script body.
+        "  window.location.replace(document.querySelector('link[rel=\"canonical\"]').getAttribute('href'));\n"
         "</script>\n"
         "</body>\n"
         "</html>\n"
@@ -199,9 +199,9 @@ def share_landing(simulation_id: str):
     locale = get_locale(request)
     try:
         validate_simulation_id(simulation_id)
-    except ValueError as exc:
+    except ValueError:
         return Response(
-            _t(f"Invalid simulation id: {exc}", f"无效的模拟 ID:{exc}", locale),
+            _t("Invalid simulation id", "无效的模拟 ID", locale),
             status=400,
             mimetype="text/plain",
         )
@@ -246,7 +246,7 @@ def share_landing(simulation_id: str):
     if is_public:
         try:
             from ..services import frame_metadata as frame_metadata_service
-            sim_dir = os.path.join(
+            sim_dir = safe_join(
                 Config.WONDERWALL_SIMULATION_DATA_DIR, simulation_id
             )
             frame_meta = frame_metadata_service.build_frame_metadata(
@@ -415,7 +415,7 @@ def oembed_provider():
 
     payload = oembed_service.build_oembed_payload(scenario, sim_id, base)
 
-    sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, sim_id)
+    sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, sim_id)
     surface_stats.increment_surface_stat(sim_dir, "oembed")
 
     if fmt == "xml":
@@ -456,8 +456,6 @@ def _render_private_preview_html(
     """
     title_e = _esc(f"MiroShark — Private Preview · {simulation_id}")
     spa_e = _esc(spa_url)
-    import json as _json
-    spa_js = _json.dumps(spa_url)
 
     if scenario:
         scenario_clean = scenario.strip()
@@ -513,7 +511,9 @@ def _render_private_preview_html(
         f"{expires_block}"
         "</div>\n"
         "<script>\n"
-        f"  window.location.replace({spa_js});\n"
+        # Read the target back from the escaped canonical link instead of
+        # writing the URL into the script body.
+        "  window.location.replace(document.querySelector('link[rel=\"canonical\"]').getAttribute('href'));\n"
         "</script>\n"
         "</body>\n"
         "</html>\n"
@@ -591,7 +591,7 @@ def private_preview_landing(token: str):
 
     expires_at_iso = ""
     try:
-        sim_dir = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, sim_id)
+        sim_dir = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, sim_id)
         tokens = share_link_service.list_tokens(sim_id=sim_id, sim_dir=sim_dir)
         for entry in tokens:
             if entry.get("token") == token:

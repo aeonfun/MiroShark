@@ -64,6 +64,7 @@ from ._notify_base import (
     status_verb as _status_verb,
     truncate as _truncate,
 )
+from ..utils.validation import safe_join
 
 logger = get_logger("miroshark.telegram_notify")
 
@@ -399,7 +400,7 @@ def notify_if_configured(
     if sim_dir is None:
         try:
             from ..config import Config
-            sim_dir = os.path.join(
+            sim_dir = safe_join(
                 Config.WONDERWALL_SIMULATION_DATA_DIR,
                 simulation_id,
             )

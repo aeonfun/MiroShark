@@ -6,6 +6,41 @@ from typing import List
 from ..utils.file_parser import split_text_into_chunks
 
 
+
+def _strip_tag_blocks(text: str, tag: str) -> str:
+    """Remove every ``<tag ...>...</tag>`` block (case-insensitive).
+
+    An unclosed block is left as is, like the old non-greedy regex did.
+    """
+    lower = text.lower()
+    open_tag, close_tag = f"<{tag}", f"</{tag}"
+    out = []
+    pos = 0
+    while True:
+        start = lower.find(open_tag, pos)
+        if start < 0:
+            break
+        end = -1
+        search = start + len(open_tag)
+        while True:
+            close = lower.find(close_tag, search)
+            if close < 0:
+                break
+            gt = lower.find(">", close + len(close_tag))
+            if gt < 0:
+                break
+            if not lower[close + len(close_tag):gt].strip():
+                end = gt
+                break
+            # ``</scriptfoo>`` is not the end tag: keep looking.
+            search = close + len(close_tag)
+        if end < 0:
+            break
+        out.append(text[pos:start])
+        pos = end + 1
+    out.append(text[pos:])
+    return "".join(out)
+
 class TextProcessor:
     """Text Processor"""
 
@@ -57,13 +92,15 @@ class TextProcessor:
             '[base64-removed]', text, flags=re.IGNORECASE
         )
         text = re.sub(
-            r'!\[.*?\]\(data:[^)]+\)',
+            r'!\[[^\[\]]*\]\(data:[^()\[\]]+\)',
             '[image-removed]', text, flags=re.IGNORECASE
         )
 
         # --- Script and style blocks ---
-        text = re.sub(r'<script[\s\S]*?</script>', '', text, flags=re.IGNORECASE)
-        text = re.sub(r'<style[\s\S]*?</style>', '', text, flags=re.IGNORECASE)
+        # Plain string scan instead of a regex: linear time, and it also
+        # catches end tags with whitespace such as ``</script >``.
+        text = _strip_tag_blocks(text, 'script')
+        text = _strip_tag_blocks(text, 'style')
 
         # --- Navigation boilerplate ---
         boilerplate_patterns = [
@@ -101,7 +138,8 @@ class TextProcessor:
             s = line.strip()
             if not s or len(s) > 60:
                 return False
-            core = re.sub(r'\s*\+\s*\d+$', '', s)
+            plus = re.search(r'\+\s*\d+$', s)
+            core = s[:plus.start()].rstrip() if plus else s
             core = re.sub(r'…$', '', core)
             if not core:
                 return False

@@ -23,6 +23,7 @@ from ..services import signal_service
 from ..services.surface_stats import SURFACE_STATS_FILENAME, SURFACE_KEYS
 from .belief import bucket_snapshots
 from .json_io import safe_load_json
+from .validation import safe_join
 
 
 def iter_sim_dirs(sim_root: str) -> Iterable[Tuple[str, str]]:
@@ -42,7 +43,7 @@ def iter_sim_dirs(sim_root: str) -> Iterable[Tuple[str, str]]:
     for sim_id in entries:
         if sim_id.startswith("."):
             continue
-        sim_dir = os.path.join(sim_root, sim_id)
+        sim_dir = safe_join(sim_root, sim_id)
         if not os.path.isdir(sim_dir):
             continue
         yield sim_id, sim_dir

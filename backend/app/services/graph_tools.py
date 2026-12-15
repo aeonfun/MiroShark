@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from ..config import Config
+from ..utils.validation import safe_join
 from ..utils.logger import get_logger
 from ..utils.llm_client import LLMClient, create_llm_client, create_smart_llm_client
 from ..storage import GraphStorage
@@ -1570,9 +1571,9 @@ class GraphToolsService:
         import os
         import csv
 
-        sim_dir = os.path.join(
-            os.path.dirname(__file__),
-            f'../../uploads/simulations/{simulation_id}'
+        sim_dir = safe_join(
+            os.path.join(os.path.dirname(__file__), '../../uploads/simulations'),
+            simulation_id,
         )
 
         profiles = []
@@ -1741,9 +1742,9 @@ class GraphToolsService:
             - per_agent: {agent_idx: "twitter"|"reddit"}
             - dominant_platform: the platform with more total actions across selected agents
         """
-        sim_dir = os.path.join(
-            os.path.dirname(__file__),
-            f'../../uploads/simulations/{simulation_id}'
+        sim_dir = safe_join(
+            os.path.join(os.path.dirname(__file__), '../../uploads/simulations'),
+            simulation_id,
         )
 
         agent_set = set(agent_indices)

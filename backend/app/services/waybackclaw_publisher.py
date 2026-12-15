@@ -229,7 +229,8 @@ def _request(
         try:
             data = json.dumps(body).encode("utf-8")
         except Exception as exc:
-            return False, 0, f"could not serialize request body: {exc}"
+            logger.warning("could not serialize request body: %s", exc)
+            return False, 0, "could not serialize request body"
         headers["Content-Type"] = "application/json; charset=utf-8"
 
     req = urllib.request.Request(url, data=data, method=method, headers=headers)
@@ -251,7 +252,8 @@ def _request(
         reason = getattr(exc, "reason", exc)
         return False, 0, f"URL error: {reason}"
     except Exception as exc:
-        return False, 0, f"{type(exc).__name__}: {exc}"
+        logger.warning("outbound request failed: %s", exc)
+        return False, 0, "request failed (see server logs)"
 
 
 def _parse_body(raw: bytes) -> Any:

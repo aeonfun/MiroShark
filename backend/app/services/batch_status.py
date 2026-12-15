@@ -87,6 +87,7 @@ from . import signal_service
 from ..utils.json_io import safe_load_json as _safe_load_json
 from ..utils.belief import bucket_snapshots
 from ..utils.sim_corpus import normalise_completed_at as _normalise_completed_at
+from ..utils.validation import safe_join
 
 
 # ── Configuration ────────────────────────────────────────────────────────
@@ -276,7 +277,7 @@ def build_batch_status(
             results.append(_empty_entry(sim_id))
             continue
 
-        sim_dir = os.path.join(sim_root_abs, sim_id)
+        sim_dir = safe_join(sim_root_abs, sim_id)
         if not os.path.isdir(sim_dir):
             results.append(_empty_entry(sim_id))
             continue

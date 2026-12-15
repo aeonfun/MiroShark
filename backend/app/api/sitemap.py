@@ -76,7 +76,7 @@ def sitemap_xml() -> Response:
     except Exception as exc:
         # Never 500 the sitemap surface — crawlers retry, an empty
         # sitemap is the right interim state if the manager fails.
-        logger.warning("sitemap: failed to list simulations (%s) — serving empty sitemap", exc)
+        logger.exception("sitemap: failed to list simulations (%s) — serving empty sitemap", exc)
         all_sims = []
 
     base_url = _resolve_base_url()

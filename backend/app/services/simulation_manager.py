@@ -21,6 +21,7 @@ from ..utils.validation import validate_simulation_id
 from .entity_reader import EntityReader
 from .wonderwall_profile_generator import WonderwallProfileGenerator
 from .simulation_config_generator import SimulationConfigGenerator
+from ..utils.validation import safe_join
 
 logger = get_logger('miroshark.simulation')
 
@@ -182,7 +183,7 @@ class SimulationManager:
     def _get_simulation_dir(self, simulation_id: str) -> str:
         """Get simulation data directory"""
         validate_simulation_id(simulation_id)
-        sim_dir = os.path.join(self.SIMULATION_DATA_DIR, simulation_id)
+        sim_dir = safe_join(self.SIMULATION_DATA_DIR, simulation_id)
         os.makedirs(sim_dir, exist_ok=True)
         return sim_dir
     
@@ -563,7 +564,7 @@ class SimulationManager:
         if os.path.exists(self.SIMULATION_DATA_DIR):
             for sim_id in os.listdir(self.SIMULATION_DATA_DIR):
                 # Skip hidden files (e.g. .DS_Store) and non-directory files
-                sim_path = os.path.join(self.SIMULATION_DATA_DIR, sim_id)
+                sim_path = safe_join(self.SIMULATION_DATA_DIR, sim_id)
                 if sim_id.startswith('.') or not os.path.isdir(sim_path):
                     continue
                 
@@ -580,6 +581,8 @@ class SimulationManager:
         if not state:
             raise ValueError(f"Simulation does not exist: {simulation_id}")
         
+        if platform not in ("reddit", "twitter", "polymarket"):
+            raise ValueError(f"Unsupported platform: {platform}")
         sim_dir = self._get_simulation_dir(simulation_id)
         profile_path = os.path.join(sim_dir, f"{platform}_profiles.json")
         

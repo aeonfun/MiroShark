@@ -6,7 +6,7 @@ come from my MiroShark instance?" question every webhook integration
 to answer once more than one tool is consuming the same stream.
 
 Pure offline tests — no Flask app, no real HTTP. The integration tests
-patch ``urllib.request.urlopen`` so the dispatch path runs end-to-end
+patch ``webhook_service._urlopen`` so the dispatch path runs end-to-end
 through ``_post_json`` and the actual request headers can be
 inspected, then assert on the bytes that would have left the box.
 
@@ -35,6 +35,13 @@ if str(_BACKEND) not in sys.path:
 
 
 # ── Helpers ───────────────────────────────────────────────────────────
+
+
+@pytest.fixture(autouse=True)
+def _skip_target_dns(monkeypatch: pytest.MonkeyPatch):
+    """The SSRF guard resolves the host; these tests stay offline."""
+    monkeypatch.setenv("WEBHOOK_ALLOW_PRIVATE_TARGETS", "1")
+
 
 
 @contextmanager
@@ -187,7 +194,7 @@ def test_signature_header_present_when_secret_set(tmp_path, monkeypatch):
     with _set_webhook_secret(monkeypatch, secret), \
          patch.object(webhook_service, '_resolve_webhook_url',
                       return_value='https://hooks.slack.com/services/T/B/abc'), \
-         patch.object(webhook_service.urllib.request, 'urlopen',
+         patch.object(webhook_service, '_urlopen',
                       side_effect=_capture_request_via_urlopen(captured)):
         webhook_service.fire_webhook_for_simulation(
             "sim_signed",
@@ -222,7 +229,7 @@ def test_no_signature_header_when_secret_unset(tmp_path, monkeypatch):
     with _set_webhook_secret(monkeypatch, None), \
          patch.object(webhook_service, '_resolve_webhook_url',
                       return_value='https://example.com/hook'), \
-         patch.object(webhook_service.urllib.request, 'urlopen',
+         patch.object(webhook_service, '_urlopen',
                       side_effect=_capture_request_via_urlopen(captured)):
         webhook_service.fire_webhook_for_simulation(
             "sim_unsigned",
@@ -270,7 +277,7 @@ def test_retry_dispatch_carries_signature(tmp_path, monkeypatch):
     with _set_webhook_secret(monkeypatch, secret), \
          patch.object(webhook_service, '_resolve_webhook_url',
                       return_value='https://example.com/hook'), \
-         patch.object(webhook_service.urllib.request, 'urlopen',
+         patch.object(webhook_service, '_urlopen',
                       side_effect=fake_urlopen):
         webhook_service.fire_webhook_for_simulation(
             "sim_retry_signed",

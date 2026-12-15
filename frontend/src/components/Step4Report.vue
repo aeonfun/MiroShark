@@ -934,7 +934,7 @@ const parseInterview = (text) => {
       // Extract bio
       const bioMatch = block.match(/_Bio:\s*([\s\S]*?)_\n/)
       if (bioMatch) {
-        interview.bio = bioMatch[1].trim().replace(/\.\.\.$/, '...')
+        interview.bio = bioMatch[1].trim()
       }
       
       // Extract question list

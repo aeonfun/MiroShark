@@ -14,6 +14,7 @@ tests so a reader can compare the two surfaces (``/share/<id>`` and
 
 from __future__ import annotations
 
+import html as html_lib
 import json
 import re
 import sys
@@ -194,12 +195,12 @@ def test_bootstrap_blob_round_trips_to_initial_state(running_summary):
     html = _render(running_summary, simulation_id="sim_running123")
 
     match = re.search(
-        r'<script id="watch-bootstrap" type="application/json">(.+?)</script>',
+        r'<div id="watch-bootstrap" hidden data-state="(.+?)"></div>',
         html,
         flags=re.DOTALL,
     )
-    assert match, "bootstrap blob script tag not found"
-    bootstrap = json.loads(match.group(1))
+    assert match, "bootstrap blob element not found"
+    bootstrap = json.loads(html_lib.unescape(match.group(1)))
 
     assert bootstrap["simulation_id"] == "sim_running123"
     assert bootstrap["is_public"] is True

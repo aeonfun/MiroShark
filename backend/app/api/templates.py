@@ -10,6 +10,7 @@ from . import templates_bp
 from ..utils.logger import get_logger
 from ..utils.i18n import get_locale, apply_i18n, t as _t
 from ..services.oracle_seed import resolve_oracle_tools
+from ..utils.validation import safe_join
 
 logger = get_logger('miroshark.api.templates')
 
@@ -48,7 +49,7 @@ def _load_templates():
                 template = json.load(f)
             templates.append(template)
         except Exception as e:
-            logger.warning(f"Failed to load template {filename}: {e}")
+            logger.exception(f"Failed to load template {filename}: {e}")
 
     return templates
 
@@ -94,10 +95,10 @@ def list_templates():
         })
 
     except Exception as e:
-        logger.error(f"Failed to list templates: {e}")
+        logger.exception(f"Failed to list templates: {e}")
         return jsonify({
             "success": False,
-            "error": str(e)
+            "error": "Internal server error"
         }), 500
 
 
@@ -109,7 +110,7 @@ def get_template(template_id: str):
     """
     try:
         locale = get_locale(request)
-        filepath = os.path.realpath(os.path.join(TEMPLATES_DIR, f"{template_id}.json"))
+        filepath = os.path.realpath(safe_join(TEMPLATES_DIR, f"{template_id}.json"))
         if not filepath.startswith(os.path.realpath(TEMPLATES_DIR)):
             return jsonify({
                 "success": False,
@@ -135,7 +136,7 @@ def get_template(template_id: str):
                     template['seed_document'] = (template.get('seed_document') or '') + '\n\n' + block
                     template['oracle_enriched'] = True
             except Exception as exc:
-                logger.warning(f"oracle enrichment failed for {template_id}: {exc}")
+                logger.exception(f"oracle enrichment failed for {template_id}: {exc}")
 
         template = apply_i18n(template, locale)
 
@@ -145,8 +146,8 @@ def get_template(template_id: str):
         })
 
     except Exception as e:
-        logger.error(f"Failed to get template {template_id}: {e}")
+        logger.exception(f"Failed to get template {template_id}: {e}")
         return jsonify({
             "success": False,
-            "error": str(e)
+            "error": "Internal server error"
         }), 500

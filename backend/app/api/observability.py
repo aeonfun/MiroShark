@@ -13,11 +13,12 @@ import os
 import time
 from datetime import datetime
 
-from flask import request, Response, stream_with_context
+from flask import jsonify, request, Response, stream_with_context
 
 from . import observability_bp
 from ..config import Config
 from ..utils.event_logger import EventLogger, FileTailer
+from ..utils.validation import safe_join
 
 
 _event_logger = EventLogger()
@@ -49,7 +50,7 @@ def stream_events():
     # Also tail simulation-specific file when filtered
     sim_tailer = None
     if sim_id:
-        events_file = os.path.join(
+        events_file = safe_join(
             Config.WONDERWALL_SIMULATION_DATA_DIR, sim_id, 'events.jsonl'
         )
         sim_tailer = FileTailer(events_file)
@@ -141,7 +142,7 @@ def get_events():
 
     # Decide which file to read
     if sim_id:
-        path = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, sim_id, 'events.jsonl')
+        path = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, sim_id, 'events.jsonl')
     else:
         from ..utils.event_logger import LOG_DIR
         path = os.path.join(LOG_DIR, 'events.jsonl')
@@ -154,13 +155,13 @@ def get_events():
         platform=filter_platform,
     )
 
-    return {
+    return jsonify({
         'success': True,
         'events': events,
         'from_line': from_line,
         'total_lines': total_lines,
         'has_more': total_lines > from_line + limit,
-    }
+    })
 
 
 # ---------------------------------------------------------------------------
@@ -173,7 +174,7 @@ def get_stats():
     sim_id = request.args.get('simulation_id')
 
     if sim_id:
-        path = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, sim_id, 'events.jsonl')
+        path = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, sim_id, 'events.jsonl')
     else:
         from ..utils.event_logger import LOG_DIR
         path = os.path.join(LOG_DIR, 'events.jsonl')
@@ -192,7 +193,7 @@ def get_stats():
     }
 
     if not os.path.exists(path):
-        return {'success': True, 'stats': stats}
+        return jsonify({'success': True, 'stats': stats})
 
     try:
         with open(path, 'r', encoding='utf-8') as f:
@@ -231,7 +232,7 @@ def get_stats():
     if stats['llm_calls'] > 0:
         stats['avg_latency_ms'] = round(stats['total_latency_ms'] / stats['llm_calls'], 1)
 
-    return {'success': True, 'stats': stats}
+    return jsonify({'success': True, 'stats': stats})
 
 
 # ---------------------------------------------------------------------------
@@ -249,7 +250,7 @@ def get_llm_calls():
     limit = request.args.get('limit', default=100, type=int)
 
     if sim_id:
-        path = os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, sim_id, 'events.jsonl')
+        path = safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, sim_id, 'events.jsonl')
     else:
         from ..utils.event_logger import LOG_DIR
         path = os.path.join(LOG_DIR, 'events.jsonl')
@@ -285,12 +286,12 @@ def get_llm_calls():
         except OSError:
             pass
 
-    return {
+    return jsonify({
         'success': True,
         'calls': calls,
         'count': len(calls),
         'from_line': from_line,
-    }
+    })
 
 
 # ---------------------------------------------------------------------------

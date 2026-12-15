@@ -90,6 +90,7 @@ import secrets
 import tempfile
 import time
 from typing import Any, Dict, List, Optional
+from ..utils.validation import safe_join
 
 
 SCHEMA_VERSION = "1"
@@ -137,7 +138,7 @@ def _token_path(sim_dir: str, token: str) -> str:
     validator on resolve). Constructing the path here without re-checking
     keeps the hot path tight.
     """
-    return os.path.join(_share_tokens_dir(sim_dir), f"{token}.json")
+    return safe_join(_share_tokens_dir(sim_dir), f"{token}.json")
 
 
 def _now_epoch() -> int:

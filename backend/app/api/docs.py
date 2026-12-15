@@ -101,7 +101,7 @@ def _spec_as_dict() -> dict:
             "info": {
                 "title": "MiroShark HTTP API",
                 "version": "unknown",
-                "description": f"openapi.yaml failed to parse: {exc}. Fix the spec or fetch the YAML form.",
+                "description": "openapi.yaml failed to parse. Fix the spec or fetch the YAML form.",
             },
             "paths": {},
         }

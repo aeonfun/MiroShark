@@ -64,6 +64,7 @@ from typing import Any, Dict, Iterable, List, Optional
 
 from ..utils.json_io import load_state as _load_state
 from ..utils.text import safe_str as _safe_str
+from ..utils.validation import safe_join
 
 
 # Cap the children list at 50 entries so the response never balloons
@@ -265,7 +266,7 @@ def find_children(
     for sim_id in _iter_candidate_sim_ids(data_dir):
         if sim_id == parent_id:
             continue
-        sim_dir = os.path.join(data_dir, sim_id)
+        sim_dir = safe_join(data_dir, sim_id)
         state = _load_state(sim_dir)
         if not isinstance(state, dict):
             continue
@@ -325,7 +326,7 @@ def build_lineage_payload(
     if not simulation_id:
         raise ValueError("simulation_id is required")
 
-    sim_dir = os.path.join(data_dir or "", simulation_id)
+    sim_dir = safe_join(data_dir or "", simulation_id)
     state = _load_state(sim_dir)
     if not isinstance(state, dict):
         # The route handler normally guards this with a 404 before we
@@ -338,7 +339,7 @@ def build_lineage_payload(
     parent_id = _safe_str(state.get("parent_simulation_id"))
     parent_entry: Optional[Dict[str, Any]] = None
     if parent_id:
-        parent_dir = os.path.join(data_dir or "", parent_id)
+        parent_dir = safe_join(data_dir or "", parent_id)
         parent_state = _load_state(parent_dir)
         # Even when the parent has been deleted we still echo the id
         # so the badge can show "Forked from sim_abc..." — but with no

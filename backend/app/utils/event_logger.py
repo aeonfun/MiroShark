@@ -23,6 +23,7 @@ from queue import Queue, Empty
 from typing import Any, Dict, List, Optional, Set
 
 from .trace_context import TraceContext
+from .validation import safe_join
 
 # ---------------------------------------------------------------------------
 # Config
@@ -192,7 +193,7 @@ class EventLogger:
             # Also write to simulation-specific file if applicable
             sim_id = event.get('simulation_id')
             if sim_id:
-                sim_dir = os.path.join(
+                sim_dir = safe_join(
                     os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
                     'uploads', 'simulations', sim_id,
                 )

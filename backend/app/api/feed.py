@@ -21,7 +21,6 @@ never blocks on Neo4j / LLM calls.
 
 from __future__ import annotations
 
-import os
 
 from flask import Response, request
 
@@ -39,6 +38,7 @@ from ..services import surface_stats
 from ..utils.base_url import resolve_public_base_url as _resolve_base_url
 from ..utils.i18n import get_locale
 from ..utils.logger import get_logger
+from ..utils.validation import safe_join
 
 
 logger = get_logger("miroshark.api.feed")
@@ -91,7 +91,7 @@ def _serve_feed(fmt: str) -> Response:
     except Exception as exc:
         # Never 500 the feed surface — readers will retry on the next
         # poll, an empty feed is the right interim state.
-        logger.warning("feed: failed to list simulations (%s) — serving empty feed", exc)
+        logger.exception("feed: failed to list simulations (%s) — serving empty feed", exc)
         all_sims = []
 
     def _read_serves_total(sim_dir: str) -> int:
@@ -153,7 +153,7 @@ def _serve_feed(fmt: str) -> Response:
         if not sim_id:
             continue
         surface_stats.increment_surface_stat(
-            os.path.join(Config.WONDERWALL_SIMULATION_DATA_DIR, str(sim_id)),
+            safe_join(Config.WONDERWALL_SIMULATION_DATA_DIR, str(sim_id)),
             surface_key,
         )
     return response
